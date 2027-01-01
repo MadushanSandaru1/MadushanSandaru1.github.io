@@ -175,7 +175,14 @@ p, blockquote { color: var(--muted); }
 }
 .header-inner { display: flex; justify-content: space-between; align-items: center; gap: 18px; min-height: 72px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink); text-decoration: none; font-weight: 750; }
-.brand-mark { flex: none; width: 56px; height: auto; }
+.brand-mark { flex: none; width: 50px; height: auto; }
+.brand-mark-dark { display: none; }
+:root[data-theme="dark"] .brand-mark-light { display: none; }
+:root[data-theme="dark"] .brand-mark-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .brand-mark-light { display: none; }
+  :root:not([data-theme="light"]) .brand-mark-dark { display: block; }
+}
 .brand-name { font-size: .91rem; letter-spacing: -.027em; line-height: 1.22; }
 .desktop-nav, .header-actions { display: flex; align-items: center; gap: 8px; }
 .desktop-nav a, .mobile-nav a {
@@ -899,7 +906,7 @@ body:has(.ask-trigger:not([hidden])) .footer-inner {
 }
 
 @media (max-width: 480px) {
-  .brand-mark { width: 49px; }
+  .brand-mark { width: 45px; }
   .project-grid, .skill-grid { grid-template-columns: 1fr; }
   .header-inner { gap: 8px; }
   .writing-card { grid-template-columns: 76px minmax(0, 1fr); padding: 12px; }

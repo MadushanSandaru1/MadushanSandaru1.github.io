@@ -42,12 +42,15 @@ test('every header pairs the MS mark with the profile name and resolves both tab
   for (const path of pages) {
     const html = read(path);
     const brand = html.match(/<a class="brand"[^>]*>([\s\S]*?)<\/a>/)?.[1] || '';
-    const prefix = path.startsWith('projects/') ? '../' : '';
-    assert.ok(brand.includes(`src="${prefix}assets/images/brand/ms-monogram.svg"`), path);
-    assert.match(brand, /<img\b[^>]*\balt=""/);
+    const marks = Array.from(brand.matchAll(/<img class="brand-mark brand-mark-(light|dark)" src="([^"]+)"[^>]*\balt=""/g),
+      ([, theme, src]) => [theme, new URL(src, file(path)).pathname]);
+    assert.deepEqual(marks, [
+      ['light', file('assets/images/brand/ms-logo-light.svg').pathname],
+      ['dark', file('assets/images/brand/ms-logo-dark.svg').pathname]
+    ], path);
     assert.ok(brand.includes(`<span class="brand-name">${esc(profile.name)}</span>`), path);
     const icons = Array.from(html.matchAll(/<link rel="icon"[^>]*href="([^"]+)"/g), ([, href]) => new URL(href, file(path)).pathname);
-    assert.deepEqual(icons, [file('favicon.ico').pathname, file('assets/images/brand/ms-logo.svg').pathname], path);
+    assert.deepEqual(icons, [file('favicon.ico').pathname, file('assets/images/brand/ms-favicon.png').pathname], path);
   }
 });
 

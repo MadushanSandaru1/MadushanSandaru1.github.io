@@ -21,7 +21,8 @@ function header({ profile, root, kind, visible }) {
   return `<header class="site-header">
   <div class="container header-inner">
     <a class="brand" href="${kind === 'home' ? (visible('hero') ? '#hero' : '#top') : homepage}">
-      <img class="brand-mark" src="${root}assets/images/brand/ms-monogram.svg" width="56" height="24" alt="">
+      <img class="brand-mark brand-mark-light" src="${root}assets/images/brand/ms-logo-light.svg" width="50" height="30" alt="">
+      <img class="brand-mark brand-mark-dark" src="${root}assets/images/brand/ms-logo-dark.svg" width="50" height="30" alt="">
       <span class="brand-name">${esc(profile.name)}</span>
     </a>
     <nav class="desktop-nav" aria-label="Primary navigation">${links}</nav>
@@ -83,8 +84,8 @@ ${generatedMarker}
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   ${pageMeta(metadata)}
-  <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="${root}favicon.ico">
-  <link rel="icon" type="image/svg+xml" sizes="any" href="${root}assets/images/brand/ms-logo.svg?v=2">
+  <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="${root}favicon.ico?v=4">
+  <link rel="icon" type="image/png" sizes="512x512" href="${root}assets/images/brand/ms-favicon.png">
   <script>
     try {
       const savedTheme = localStorage.getItem('portfolio-theme');
