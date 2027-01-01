@@ -78,7 +78,7 @@
       <div class="hero-actions">
         <a class="button button-primary" href="#projects">Explore my work <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></a>
 
-        <a class="button button-secondary" href="assets/docs/Madhushan-Sandaruwan-Senior-Software-Engineer.pdf" download><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/></svg> Download CV</a>
+        <a class="button button-secondary" href="#request-cv"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg> Request CV</a>
       </div>
       <div class="social-links hero-social"><a href="https://www.linkedin.com/in/madushansandaru1" target="_blank" rel="noopener noreferrer">
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6z"/><path d="M2 9h4v12H2z"/><circle cx="4" cy="4" r="2"/></svg>LinkedIn
@@ -993,18 +993,25 @@
       Stack Overflow
     </a></div>
     </div>
-    <form class="contact-form" data-contact-form data-fallback-email="madushansandaru1@gmail.com" hidden>
-      <div class="form-pair">
-        <label>Name<input name="name" required autocomplete="name"></label>
-        <label>Email<input name="email" type="email" required autocomplete="email"></label>
-      </div>
-      <label><span>Subject <span class="optional">(optional)</span></span><input name="subject"></label>
-      <label>Message<textarea name="message" rows="4" required></textarea></label>
-      <div class="form-footer">
-        <button type="submit" class="button button-primary">Send message <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18 18 6M8 6h10v10"/></svg></button>
-        <p class="form-status" data-contact-status role="status"></p>
-      </div>
-    </form>
+    <div id="request-cv">
+      <form class="contact-form" data-contact-form data-fallback-email="madushansandaru1@gmail.com" data-cv-subject="Request for Madhushan Sandaruwan’s CV" data-cv-message="Dear Madhushan,
+
+I would like to learn more about your professional experience. Could you please share a copy of your current CV with me by email?
+
+Thank you for your time." hidden>
+        <div class="form-pair">
+          <label>Name<input name="name" required autocomplete="name"></label>
+          <label>Email<input name="email" type="email" required autocomplete="email"></label>
+        </div>
+        <label><span>Subject <span class="optional">(optional)</span></span><input name="subject"></label>
+        <label>Message<textarea name="message" rows="4" required></textarea></label>
+        <div class="form-footer">
+          <button type="submit" class="button button-primary"><span data-submit-label>Send message</span> <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18 18 6M8 6h10v10"/></svg></button>
+          <p class="form-status" data-contact-status role="status"></p>
+        </div>
+      </form>
+      <noscript><a class="button button-secondary" href="mailto:madushansandaru1@gmail.com?subject=Request%20for%20Madhushan%20Sandaruwan%E2%80%99s%20CV&amp;body=Dear%20Madhushan%2C%0A%0AI%20would%20like%20to%20learn%20more%20about%20your%20professional%20experience.%20Could%20you%20please%20share%20a%20copy%20of%20your%20current%20CV%20with%20me%20by%20email%3F%0A%0AThank%20you%20for%20your%20time."><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg> Request CV by email</a></noscript>
+    </div>
     <script type="application/json" id="emailjs-config">{"enabled":true,"publicKey":"user_rUNhO3jZZ0giIsiVwJ2Ju","serviceId":"service_dv6k0qe","templateId":"template_yntmq8a","fallbackEmail":"madushansandaru1@gmail.com","options":{"blockHeadless":true,"limitRate":{"id":"portfolio-contact-form","throttle":10000},"blockList":{"list":[],"watchVariable":"reply_to"}},"templateParams":{"name":"from_name","email":"reply_to","message":"message","subject":"subject","toEmail":"to_email"}}</script>
   </div>
 </section></main>

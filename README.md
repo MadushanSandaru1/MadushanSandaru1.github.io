@@ -5,7 +5,7 @@ Copyright © 2026 Madhushan Sandaruwan. All rights reserved.
 This repository is provided for viewing and reference purposes only.
 No permission is granted to use, copy, modify, distribute, sublicense, or create derivative works from any part of this code without prior written permission from the copyright holder.
 
-The portfolio uses data files and a dependency-free Node.js build. GitHub Pages serves the generated HTML and CSS directly. Projects, experience, articles, contact links, and the CV are available when JavaScript is disabled.
+The portfolio uses data files and a dependency-free Node.js build. GitHub Pages serves the generated HTML and CSS directly. Projects, experience, articles, contact links, and an email option for CV requests are available when JavaScript is disabled.
 
 ## Preview and build
 
@@ -35,17 +35,19 @@ Questions and generated answers stay on the device. The first model transfer com
 
 ## Update the portfolio
 
-- Edit `data/profile.json` for the introduction, profile image, contact details, CV, and career highlights.
+- Edit `data/profile.json` for the introduction, profile image, contact details, CV request subject and message, and career highlights.
 - Edit `data/projects.json` for project descriptions, features, links, and images. Use `featured: true` to select homepage projects. Keep each published `slug` stable so shared links continue to work. The build derives a slug from the name when the field is absent.
 - Edit the other JSON files in `data/` for experience, skills, education, courses, writing, recommendations, and community work.
 - Edit `data/site-config.json` to enable or disable sections, change the canonical site URL, or update the social preview image.
 - Edit `scripts/home.mjs`, `scripts/projects.mjs`, and `scripts/site.mjs` for page markup, and `scss/main.scss` for styling. The older SCSS partials are reference files.
 
-Keep images and documents under `assets/`. Use `src` for project thumbnails and optional `gallerySrc` for full-size screenshots. Include descriptive `alt` text. The CV’s path is set in `data/profile.json`.
+Keep public images and documents under `assets/`. Use `src` for project thumbnails and optional `gallerySrc` for full-size screenshots. Include descriptive `alt` text.
 
 ## Contact form
 
 Configure the public EmailJS settings in `data/emailjs-config.json`. The browser loads EmailJS on the first submission. The `templateParams` object maps the form fields to the configured EmailJS template. The default template keys are `from_name`, `reply_to`, `subject`, `message`, and `to_email`.
+
+**Request CV** opens the contact form with an editable subject and message from `profile.cvRequest`. Visitors add their name and email and submit the request. The portfolio owner can reply with the CV from their own files.
 
 If EmailJS is disabled or its SDK is unavailable, the form opens a prefilled draft in the visitor’s email app. The email address also links directly to that app.
 

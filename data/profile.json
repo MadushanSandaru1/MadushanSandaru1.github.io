@@ -12,9 +12,9 @@
     "alt": "Professional profile photo of Madhushan Sandaruwan",
     "fallback": "assets/images/profile/default-avatar.svg"
   },
-  "resume": {
-    "downloadUrl": "assets/docs/Madhushan-Sandaruwan-Senior-Software-Engineer.pdf",
-    "label": "Download CV"
+  "cvRequest": {
+    "subject": "Request for Madhushan Sandaruwan’s CV",
+    "message": "Dear Madhushan,\n\nI would like to learn more about your professional experience. Could you please share a copy of your current CV with me by email?\n\nThank you for your time."
   },
   "experienceStartDate": "Jun 2022",
   "stats": [

@@ -43,7 +43,7 @@ export function portfolioKnowledge(data, visible) {
     contact: visible('contact') ? { email: profile.email, phone: profile.phone } : undefined,
     location: visible('hero') || visible('contact') ? profile.location : undefined,
     locationLink: visible('hero') ? '#hero' : '#contact',
-    resume: visible('hero') ? profile.resume?.downloadUrl : undefined,
+    cvRequest: visible('contact') && profile.cvRequest ? '#request-cv' : undefined,
     profiles: data.socialLinks.filter(({ platform, url }) =>
       url && ['LinkedIn', 'GitHub', 'Medium', 'Stack Overflow'].includes(platform)).map(({ platform, url }) => ({ platform, url })),
     roles: visible('professionalExperience') ? data.professionalExperience.map(

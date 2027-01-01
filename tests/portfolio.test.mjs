@@ -38,9 +38,14 @@ test('generated pages, sitemap, robots.txt, and CSS stay synchronized', () => {
   execFileSync(process.execPath, ['scripts/build.mjs', '--check'], { cwd: root });
 });
 
-test('homepage ships identity, experience, selected work, articles, CV, and contact in the initial HTML', () => {
+test('homepage ships identity, experience, selected work, articles, and the CV request in the initial HTML', () => {
   assert.match(home, /<h1 id="hero-name">Madhushan <span class="hero-last">Sandaruwan/);
-  assert.ok(home.includes(`href="${profile.resume.downloadUrl}" download`));
+  assert.match(home, /href="#request-cv">.*Request CV<\/a>/);
+  assert.ok(home.includes('id="request-cv"'));
+  const { subject, message } = profile.cvRequest;
+  assert.ok(home.includes(`data-cv-subject="${esc(subject)}" data-cv-message="${esc(message)}"`));
+  assert.ok(home.includes(esc(`mailto:${profile.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`)));
+  assert.doesNotMatch(home, /Download CV|href="[^"]*(?:cv|resume|madhushan-sandaruwan)[^"]*\.pdf"/i);
   assert.ok(home.includes(`href="mailto:${profile.email}"`));
   assert.ok(home.includes('id="professional-experience"'));
   assert.ok(home.includes(esc(data['professional-experience.json'][0].summary)));
@@ -129,6 +134,46 @@ test('theme remains functional when browser storage throws', () => {
   assert.equal(button['aria-label'], 'Switch to dark theme');
 });
 
+test('requesting the CV prefills both fields without sending or replacing a general enquiry', () => {
+  const { subject, message } = profile.cvRequest;
+  const window = new EventTarget();
+  window.location = { hash: '#contact' };
+  const label = { textContent: 'Send message' };
+  const button = { querySelector: () => label };
+  const status = { dataset: {} };
+  let focused;
+  const field = (name) => ({ value: '', focus() { focused = name; } });
+  const form = Object.assign(new EventTarget(), {
+    dataset: { cvSubject: subject, cvMessage: message },
+    elements: Object.fromEntries(['name', 'email', 'subject', 'message'].map((name) => [name, field(name)])),
+    querySelector: (selector) => selector.startsWith('button') ? button : status
+  });
+  const document = { querySelector: () => form };
+  vm.runInNewContext(read('js/contact.js'), { window, document });
+  window.PortfolioContact.init({});
+  const navigate = (hash) => {
+    window.location.hash = hash;
+    window.dispatchEvent(new Event('hashchange'));
+  };
+  const fields = form.elements;
+  fields.name.value = 'Visitor';
+  fields.subject.value = 'Speaking invitation';
+  fields.message.value = 'Would you speak at our event?';
+  navigate('#request-cv');
+  assert.equal(focused, 'email');
+  assert.equal(fields.name.value, 'Visitor');
+  assert.equal(fields.subject.value, subject);
+  assert.equal(fields.message.value, message);
+  assert.equal(label.textContent, 'Send CV request');
+  fields.message.value += ' We are hiring a backend engineer.';
+  navigate('#contact');
+  assert.equal(fields.subject.value, 'Speaking invitation');
+  assert.equal(fields.message.value, 'Would you speak at our event?');
+  assert.equal(label.textContent, 'Send message');
+  navigate('#request-cv');
+  assert.ok(fields.message.value.endsWith('We are hiring a backend engineer.'));
+});
+
 test('project filters expose all, featured, and category selections with accessible state', () => {
   function element(dataset) {
     return {
@@ -206,7 +251,6 @@ test('the assistant answers English and Singlish questions from the same publish
     assert.ok(answer.text.includes(role.jobTitle) && answer.text.includes(role.company));
     assert.ok(hrefs(answer).includes('#professional-experience'));
   }
-  assert.ok(hrefs(ask('CV eka download karanne kohomada?')).includes(profile.resume.downloadUrl));
   assert.ok(ask('University eka mokakda?').text.includes(data['education.json'][0].institute));
   assert.ok(ask('What programming languages do you know?').text.includes('JavaScript'));
   assert.ok(hrefs(ask('Java gana liyapu articles monawada?')).includes(data['blog.json'][0].link));
@@ -248,7 +292,7 @@ test('unknown questions get a fallback and only published sections can supply ev
   assert.deepEqual(hidden.topics, {});
   assert.deepEqual(hidden.roles, []);
   assert.equal(hidden.contact, undefined);
-  assert.equal(hidden.resume, undefined);
+  assert.equal(hidden.cvRequest, undefined);
   const edited = { ...knowledge, contact: { email: 'edited@example.org' } };
   assert.equal(assistant.window.PortfolioAnswer('email eka?', edited).text, edited.contact.email);
   for (const path of pages) {
@@ -264,6 +308,18 @@ vm.runInNewContext(read('js/ask-rag.js'), assistant);
 const rag = assistant.window.PortfolioRag;
 const index = rag.buildIndex(knowledge);
 const retrieve = (q, previous = [], project, expansion) => rag.retrieve(q, index, previous, project, expansion);
+
+test('CV questions in English and Singlish lead to the editable request form', () => {
+  for (const query of ['Can you email me your résumé?', 'CV eka download karanne kohomada?', 'How can I get a copy of your curriculum vitae?']) {
+    const turn = retrieve(query);
+    assert.equal(turn.quick.action, 'request-cv', query);
+    assert.deepEqual(hrefs(turn.quick), ['#request-cv']);
+    assert.match(turn.quick.text, /contact form/i);
+    assert.deepEqual(hrefs(rag.fromSources(turn)), ['#request-cv']);
+    assert.deepEqual(Array.from(turn.evidence, (record) => record.title), ['Request CV']);
+  }
+  assert.ok(retrieve('What is the highest degree on his CV?').evidence[0].text.includes(data['education.json'][0].degree));
+});
 
 test('social messages get a local reply and keep the current project for a follow-up', () => {
   const project = projects.find((p) => p.slug === 'api-gateway');

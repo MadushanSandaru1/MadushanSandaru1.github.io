@@ -33,7 +33,7 @@
     status.dataset.state = state;
   }
 
-  function openThankYouModal(button) {
+  function openThankYouModal(button, title) {
     if (!thankYouModal) {
       thankYouModal = document.createElement('div');
       thankYouModal.className = 'message-modal';
@@ -53,6 +53,7 @@
       });
       document.body.appendChild(thankYouModal);
     }
+    thankYouModal.querySelector('h2').textContent = title;
     PortfolioDialog.open(thankYouModal, thankYouModal.querySelector('button'), button);
   }
 
@@ -96,7 +97,33 @@
     const form = document.querySelector('[data-contact-form]');
     if (!form) return;
     const button = form.querySelector('button[type="submit"]');
-    const submitLabel = button.innerHTML;
+    const label = button.querySelector('[data-submit-label]') || button.firstChild;
+    const { subject, message } = form.elements;
+    const drafts = {};
+    let mode = 'contact';
+    const submitLabel = () => mode === 'cv' ? 'Send CV request' : 'Send message';
+
+    function fillDraft() {
+      const draft = drafts[mode];
+      subject.value = draft?.subject ?? (mode === 'cv' ? form.dataset.cvSubject : subject.defaultValue);
+      message.value = draft?.message ?? (mode === 'cv' ? form.dataset.cvMessage : message.defaultValue);
+    }
+
+    function syncMode() {
+      const next = form.dataset.cvSubject && window.location.hash === '#request-cv' ? 'cv' : 'contact';
+      if (next === mode) return;
+      drafts[mode] = { subject: subject.value, message: message.value };
+      mode = next;
+      fillDraft();
+      if (!button.disabled) {
+        label.textContent = submitLabel();
+        setStatus(form, '', '');
+      }
+      if (mode === 'cv') {
+        const nextField = [form.elements.name, form.elements.email].find((field) => !field.value.trim()) || subject;
+        nextField.focus({ preventScroll: true });
+      }
+    }
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -111,8 +138,9 @@
         return;
       }
 
+      const submittedMode = mode;
       button.disabled = true;
-      button.textContent = 'Sending…';
+      label.textContent = 'Sending…';
       setStatus(form, 'Sending your message…', 'loading');
       try {
         const client = await loadClient().catch(() => null);
@@ -123,17 +151,29 @@
         const options = getEmailOptions(config);
         client.init(options);
         await client.send(config.serviceId, config.templateId, toTemplateParams(config, fields), options);
-        form.reset();
-        setStatus(form, 'Message sent. Thank you for reaching out.', 'success');
-        openThankYouModal(button);
+        if (mode === submittedMode) {
+          const current = getFields(form, config);
+          if (Object.keys(fields).every((key) => current[key] === fields[key])) {
+            delete drafts[mode];
+            form.reset();
+            fillDraft();
+          }
+        } else if (drafts[submittedMode]?.subject === fields.subject && drafts[submittedMode].message === fields.message) {
+          delete drafts[submittedMode];
+        }
+        const title = submittedMode === 'cv' ? 'CV request sent' : 'Message sent';
+        setStatus(form, title + '. Thank you for reaching out.', 'success');
+        openThankYouModal(button, title);
       } catch {
         setStatus(form, 'Your message could not be sent. Please try again or use the email link.', 'error');
       } finally {
         button.disabled = false;
-        button.innerHTML = submitLabel;
+        label.textContent = submitLabel();
       }
     });
     form.hidden = false;
+    window.addEventListener('hashchange', syncMode);
+    syncMode();
   }
 
   window.PortfolioContact = { init };

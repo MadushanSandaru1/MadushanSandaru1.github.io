@@ -249,6 +249,11 @@
       if (hits.length === 1) return result(hits[0].impact, [projectLink(hits[0])], hits[0].href);
     }
 
+    if (data.cvRequest && /\b(cv|c v|resume|curriculum vitae)\b/.test(query) &&
+        (!topic || /\b(request|copy|share|send|download|link)\b/.test(query))) {
+      return { action: 'request-cv', ...result(say(`Use the contact form to request ${first}’s CV by email.`,
+        `${first}ge CV eka email eken ganna contact form eken request ekak yawanna.`), [source('Request CV', data.cvRequest)]) };
+    }
     const wantsPhone = /\b(phone|telephone|mobile (?:number|no|eka)|(?:contact|your|oyage) number|number eka|call|durakathana)\b/.test(query);
     const wantsEmail = /\b(email|gmail|mail)\b/.test(query);
     if (!isProjectQuestion && (wantsEmail || wantsPhone)) {
@@ -259,10 +264,6 @@
       if (wantsEmail && email) links.push(source(`Email ${first}`, 'mailto:' + email));
       if (wantsPhone && phone) links.push(source(`Call ${first}`, 'tel:' + phone));
       return result(values.join(' · '), [...links, contact]);
-    }
-    if (/\b(cv|resume|curriculum vitae)\b/.test(query) && data.resume) {
-      return result(say(`You can download ${first}’s CV as a PDF.`, `${first}ge CV eka PDF ekak widihata download karanna puluwan.`),
-        [source('Download CV', data.resume)]);
     }
     if (/\b(get in touch|reach (?:you|him|out)|contact|sambandha|samaga katha)\b/.test(query) && data.contact) {
       const { email, phone } = data.contact;

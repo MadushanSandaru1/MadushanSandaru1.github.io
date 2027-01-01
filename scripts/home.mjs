@@ -14,7 +14,6 @@ export function socialLinks(links, platforms) {
 function hero(profile, links, hasProjects, hasContact) {
   const [firstName, ...otherNames] = profile.name.trim().split(/\s+/);
   const [role, specialty] = profile.title.split(' | ', 2);
-  const resume = profile.resume;
   const portrait = profile.profileImage;
   const profiles = socialLinks(links, ['LinkedIn', 'GitHub']);
   const period = '<span class="name-period" aria-hidden="true">.</span>';
@@ -29,7 +28,7 @@ function hero(profile, links, hasProjects, hasContact) {
       <div class="hero-actions">
         ${hasProjects ? `<a class="button button-primary" href="#projects">Explore my work ${icon('arrow')}</a>` : ''}
         ${!hasProjects && hasContact ? `<a class="button button-primary" href="#contact">Get in touch ${icon('arrow')}</a>` : ''}
-        ${resume?.downloadUrl ? `<a class="button button-secondary" href="${esc(resume.downloadUrl)}" download>${icon('download')} ${esc(resume.label || 'Download CV')}</a>` : ''}
+        ${hasContact && profile.cvRequest ? `<a class="button button-secondary" href="#request-cv">${icon('mail')} Request CV</a>` : ''}
       </div>
       ${profiles ? `<div class="social-links hero-social">${profiles}</div>` : ''}
     </div>
@@ -210,6 +209,9 @@ function background(data, visible) {
 }
 
 function contact(profile, links, emailConfig) {
+  const request = profile.cvRequest;
+  const recipient = emailConfig.fallbackEmail || profile.email;
+  const draftUrl = request && recipient && `mailto:${recipient}?subject=${encodeURIComponent(request.subject)}&body=${encodeURIComponent(request.message)}`;
   return `<section id="contact" class="section contact-section" aria-labelledby="contact-title">
   <div class="container contact-panel">
     <div class="contact-copy">
@@ -222,18 +224,21 @@ function contact(profile, links, emailConfig) {
       </address>
       <div class="social-links">${socialLinks(links, ['LinkedIn', 'GitHub', 'Medium', 'Stack Overflow'])}</div>
     </div>
-    <form class="contact-form" data-contact-form data-fallback-email="${esc(profile.email)}" hidden>
-      <div class="form-pair">
-        <label>Name<input name="name" required autocomplete="name"></label>
-        <label>Email<input name="email" type="email" required autocomplete="email"></label>
-      </div>
-      <label><span>Subject <span class="optional">(optional)</span></span><input name="subject"></label>
-      <label>Message<textarea name="message" rows="4" required></textarea></label>
-      <div class="form-footer">
-        <button type="submit" class="button button-primary">Send message ${icon('arrow-up-right')}</button>
-        <p class="form-status" data-contact-status role="status"></p>
-      </div>
-    </form>
+    <div${request ? ' id="request-cv"' : ''}>
+      <form class="contact-form" data-contact-form data-fallback-email="${esc(profile.email)}"${request ? ` data-cv-subject="${esc(request.subject)}" data-cv-message="${esc(request.message)}"` : ''} hidden>
+        <div class="form-pair">
+          <label>Name<input name="name" required autocomplete="name"></label>
+          <label>Email<input name="email" type="email" required autocomplete="email"></label>
+        </div>
+        <label><span>Subject <span class="optional">(optional)</span></span><input name="subject"></label>
+        <label>Message<textarea name="message" rows="4" required></textarea></label>
+        <div class="form-footer">
+          <button type="submit" class="button button-primary"><span data-submit-label>Send message</span> ${icon('arrow-up-right')}</button>
+          <p class="form-status" data-contact-status role="status"></p>
+        </div>
+      </form>
+      ${draftUrl ? `<noscript><a class="button button-secondary" href="${esc(draftUrl)}">${icon('mail')} Request CV by email</a></noscript>` : ''}
+    </div>
     <script type="application/json" id="emailjs-config">${scriptJson(emailConfig)}</script>
   </div>
 </section>`;

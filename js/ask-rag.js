@@ -8,7 +8,7 @@
     ['work history', 'previous jobs, internships and career progression'], ['education', 'where and what he studied'],
     ['technical skills', 'tools, programming languages and frameworks'], ['projects', 'systems he built and how they work'],
     ['email', 'contact him in writing'], ['phone', 'call him'], ['location', 'where he lives or is based'],
-    ['CV', 'download his résumé'], ['articles', 'read his blog posts'], ['publications', 'research papers'],
+    ['CV', 'request his résumé through the contact form'], ['articles', 'read his blog posts'], ['publications', 'research papers'],
     ['certifications', 'courses and credentials'], ['awards', 'prizes and competitions'], ['volunteering', 'community service'],
     ['recommendations', 'what colleagues said'], ['interests', 'hobbies and free time'], ['not in portfolio', 'unrelated or private information']
   ];
@@ -64,7 +64,8 @@
         [link('Email ' + data.name.split(' ')[0], 'mailto:' + email), contact]);
       if (phone) add('phone', 'Phone number', [data.name + '’s phone number is ' + phone + '.'], 'contact phone telephone', [link('Call ' + data.name.split(' ')[0], 'tel:' + phone), contact]);
     }
-    if (data.resume) add('cv', 'CV', ['The portfolio offers a downloadable CV.'], 'resume download', [link('Download CV', data.resume)]);
+    if (data.cvRequest) add('cv', 'Request CV', ['Visitors can request a copy of the CV through the contact form. ' + data.name + ' shares it personally by email.'],
+      'cv resume curriculum vitae request copy', [link('Request CV', data.cvRequest)]);
     if (data.location) add('location', 'Location', [data.name + ' is based in ' + data.location + '.'], 'country lives location', [link('Location', data.locationLink)]);
     for (const item of data.profiles) add('social', item.platform, [data.name + ' has a ' + item.platform + ' profile.'], 'social profile', [link(item.platform, item.url)]);
     for (const p of data.projects) {
@@ -161,10 +162,9 @@
         links: projectLinks });
     }
     const directLinks = quick.links.map((item) => item.href).filter((href) =>
-      /^(?:mailto:|tel:|assets\/)/.test(href) || data.profiles.some((p) => p.url === href));
+      href === data.cvRequest || /^(?:mailto:|tel:|assets\/)/.test(href) || data.profiles.some((p) => p.url === href));
     const topic = language.topic(expanded);
-    const asksForDocument = !topic || preferred !== data.resume || /\b(download|link|get the cv)\b/.test(query);
-    const narrow = usefulHint && !named.length && !followUp && directLinks.length > 0 && asksForDocument;
+    const narrow = usefulHint && !named.length && !followUp && directLinks.length > 0;
     const contact = usefulHint && preferred === '#contact';
     let scope = selected;
     if (narrow) scope = records.filter((r) => directLinks.includes(r.links[0].href));

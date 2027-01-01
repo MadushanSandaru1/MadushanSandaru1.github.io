@@ -83,7 +83,6 @@
         const link = document.createElement('a');
         link.setAttribute('href', url);
         link.textContent = label;
-        if (/\.pdf$/i.test(href) && href.startsWith('assets/')) link.setAttribute('download', '');
         li.append(link);
         (index < 4 ? links : more).append(li);
       }
@@ -156,7 +155,7 @@
       const rag = window.PortfolioRag;
       const model = window.PortfolioModel;
       turn = rag.retrieve(question, index, previous, projectOnPage);
-      if (turn.quick.social || turn.quick.help) {
+      if (turn.quick.social || turn.quick.help || turn.quick.action) {
         reply(turn.quick, 'Portfolio');
         return;
       }
