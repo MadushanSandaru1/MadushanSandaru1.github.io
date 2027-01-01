@@ -8,13 +8,17 @@
   const form = dialog.querySelector('form');
   const input = form.elements.question;
   const status = dialog.querySelector('[data-ask-status]');
+  const state = dialog.querySelector('[data-ask-state]');
+  const download = dialog.querySelector('[data-ask-download]');
+  const sources = dialog.querySelector('[data-ask-sources]');
+  const stop = dialog.querySelector('[data-ask-stop]');
   const log = dialog.querySelector('[role="log"]');
   const scroll = dialog.querySelector('.ask-scroll');
   const starters = dialog.querySelector('.ask-starters');
   const viewport = window.visualViewport;
   const projectOnPage = page === 'project' ? 'projects/' + location.pathname.split('/').pop() : undefined;
-  let lastProject = projectOnPage;
-  let pending = false;
+  let previous = [];
+  let pending;
   let ready;
 
   // Classic, local scripts also work when the portfolio is opened directly from disk.
@@ -32,8 +36,11 @@
     if (!ready) {
       ready = Promise.all([
         window.PortfolioKnowledge || load('ask-data.js'),
-        window.PortfolioAnswer || load('ask-engine.js')
-      ]).catch((error) => { ready = null; throw error; });
+        window.PortfolioAnswer || load('ask-engine.js'),
+        window.PortfolioModel || load('ask-model.js')
+      ]).then(() => window.PortfolioRag || load('ask-rag.js'))
+        .then(() => window.PortfolioRag.buildIndex(window.PortfolioKnowledge))
+        .catch((error) => { ready = null; throw error; });
     }
     return ready;
   }
@@ -45,12 +52,12 @@
     return null;
   }
 
-  function message(text, user, sources = []) {
+  function message(text, user, sources = [], author = 'Portfolio') {
     const item = document.createElement('div');
     item.className = user ? 'ask-message ask-user' : 'ask-message ask-answer';
     const label = document.createElement('span');
     label.className = 'ask-author';
-    label.textContent = user ? 'You' : 'Portfolio';
+    label.textContent = user ? 'You' : author;
     const body = document.createElement('p');
     body.textContent = text;
     item.append(label, body);
@@ -85,27 +92,113 @@
     scroll.scrollTop = Math.min(scroll.scrollHeight, scroll.scrollTop + item.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 14);
   }
 
+  function showStatus(text) {
+    status.textContent = text;
+    state.hidden = !text;
+  }
+
+  function chooseDownload(signal) {
+    showStatus('On-device AI needs a one-time 397 MB model download. Your questions stay in this browser.');
+    download.hidden = sources.hidden = false;
+    stop.hidden = true;
+    download.focus({ preventScroll: true });
+    return new Promise((resolve) => {
+      function finish(allow) {
+        download.onclick = sources.onclick = null;
+        signal.removeEventListener('abort', cancel);
+        download.hidden = sources.hidden = true;
+        if (!dialog.hidden) input.focus({ preventScroll: true });
+        resolve(allow);
+      }
+      const cancel = () => finish(false);
+      download.onclick = () => finish(true);
+      sources.onclick = cancel;
+      signal.addEventListener('abort', cancel, { once: true });
+      if (signal.aborted) cancel();
+    });
+  }
+
   async function submit(question) {
     if (pending || !question) return;
-    pending = true;
+    pending = new AbortController();
+    const { signal } = pending;
     if (starters) starters.hidden = true;
     input.value = '';
     message(question, true);
     form.querySelector('button').disabled = true;
-    status.textContent = 'Finding an answer…';
+    showStatus('Finding relevant portfolio sources…');
+    stop.hidden = false;
+    let turn;
+    let note = '';
+    function reply(answer, author) {
+      signal.throwIfAborted();
+      message(answer.text, false, answer.links, author);
+      previous = answer.ids;
+    }
     try {
-      await prepare();
-      const reply = window.PortfolioAnswer(question, window.PortfolioKnowledge, lastProject);
-      message(reply.text, false, reply.links);
-      lastProject = reply.project || projectOnPage;
+      const index = await prepare();
+      signal.throwIfAborted();
+      const rag = window.PortfolioRag;
+      const model = window.PortfolioModel;
+      turn = rag.retrieve(question, index, previous, projectOnPage);
+      if (turn.quick.help) {
+        reply({ ...turn.quick, ids: [] }, 'Portfolio');
+        return;
+      }
+      if (!turn.evidence.length && !turn.canRewrite) {
+        reply(rag.noAnswer(turn), 'Portfolio');
+        return;
+      }
+      if (!model.supported()) {
+        note = location.protocol === 'file:' ? 'Open the hosted site or a localhost preview to use on-device AI.' : 'This browser can show portfolio sources. On-device AI is unavailable here.';
+        reply(rag.fromSources(turn), 'Portfolio sources');
+        return;
+      }
+      const cached = await model.cached();
+      signal.throwIfAborted();
+      const allowDownload = !cached && await chooseDownload(signal);
+      signal.throwIfAborted();
+      if (!cached && !allowDownload) {
+        reply(rag.fromSources(turn), 'Portfolio sources');
+        return;
+      }
+      stop.hidden = false;
+      const options = { allowDownload, signal, onStatus: showStatus };
+      if (turn.canRewrite) {
+        const phrase = await model.rewrite(rag.searchPrompt(question), options, rag.searchTopics);
+        turn = rag.retrieve(question, index, previous, projectOnPage, phrase);
+        if (!turn.evidence.length) {
+          reply(rag.noAnswer(turn), 'Portfolio');
+          return;
+        }
+      }
+      const raw = await model.generate(rag.prompt(turn), options, turn.prose);
+      const answer = rag.resolve(turn, raw);
+      reply(answer || rag.fromSources(turn), answer ? 'On-device AI' : 'Portfolio sources');
     } catch {
-      message('The portfolio answers couldn’t load. Send the question again to retry.', false, [{ label: 'Portfolio', href: 'index.html' }]);
+      if (signal.aborted) {
+        note = 'Stopped. You can edit the question and try again.';
+        if (!input.value) input.value = question;
+      } else if (turn) {
+        note = 'On-device AI couldn’t finish. Showing portfolio sources.';
+        reply(window.PortfolioRag.fromSources(turn), 'Portfolio sources');
+      } else {
+        message('The portfolio sources couldn’t load. Send the question again to retry.', false, [{ label: 'Portfolio', href: 'index.html' }]);
+      }
     } finally {
-      pending = false;
+      pending = null;
+      download.hidden = sources.hidden = stop.hidden = true;
       form.querySelector('button').disabled = false;
-      status.textContent = '';
+      showStatus(note);
     }
   }
+
+  stop.addEventListener('click', () => {
+    showStatus('Stopping…');
+    pending?.abort();
+  });
+  new MutationObserver(() => { if (dialog.hidden) pending?.abort(); })
+    .observe(dialog, { attributes: true, attributeFilter: ['hidden'] });
 
   function fitViewport() {
     if (!viewport || dialog.hidden) return;

@@ -179,10 +179,10 @@
     const terms = (value) => [...new Set(words(value).filter((word) => !filler.has(word) && !ownerWords.includes(word)))];
     const about = source('Portfolio', data.bioLink);
     const contact = source('Contact section', '#contact');
-    const fallback = (link = data.contact ? contact : about) => result(say(
+    const fallback = (link = data.contact ? contact : about) => ({ unanswered: true, ...result(say(
       'I couldn’t find that detail in the portfolio. Try a project name, a skill, or a contact question.',
       'E wistharaya portfolio eke hoyaganna bari una. Project ekak, skill ekak, nathnam contact details gana ahanna.'
-    ), [link]);
+    ), [link]) });
 
     const keys = terms(query);
     const lookup = { data, query, keys, terms, say, fallback };
@@ -262,11 +262,17 @@
     }
     if (/^(?:hi|hey|hello|ayubowan|help|what can i ask(?: you)?|what can you do)$/.test(query)) {
       const links = [data.projects.length && archive, data.contact && contact].filter(Boolean);
-      return result(say('Ask about a project, my work experience, or how to get in touch.',
-        'Projects, work experience, saha contact details gana ahanna puluwan.'), links.length ? links : [about]);
+      return { help: true, ...result(say('Ask about a project, my work experience, or how to get in touch.',
+        'Projects, work experience, saha contact details gana ahanna puluwan.'), links.length ? links : [about]) };
     }
     return fallback();
   }
 
   window.PortfolioAnswer = answer;
+  window.PortfolioLanguage = {
+    normalize,
+    words: (value) => words(value).filter((word) => !filler.has(word)),
+    topic: (query) => topicIntents.find(([, pattern]) => pattern.test(query))?.[0],
+    isSinglish: (value) => singlishWords.test(normalize(value))
+  };
 })();

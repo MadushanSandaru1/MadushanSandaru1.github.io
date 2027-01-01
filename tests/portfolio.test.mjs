@@ -257,3 +257,76 @@ test('unknown questions get a fallback and only published sections can supply ev
     assert.ok(!html.includes('src="js/ask-data.js"') && !html.includes('src="../js/ask-data.js"'));
   }
 });
+
+vm.runInNewContext(read('js/ask-rag.js'), assistant);
+const rag = assistant.window.PortfolioRag;
+const index = rag.buildIndex(knowledge);
+const retrieve = (q, previous = [], project, expansion) => rag.retrieve(q, index, previous, project, expansion);
+
+test('retrieval supplies published passages for English, Singlish, comparisons and follow-ups', () => {
+  const camel = projects.filter((p) => p.techStack.includes('Apache Camel')).map(projectPath);
+  for (const q of ['How has he used Apache Camel?', 'Mage Apache Camel experience eka kohomada?']) {
+    const turn = retrieve(q);
+    for (const path of camel) assert.ok(turn.evidence.some((e) => e.links[0].href === path), q + ' ' + path);
+    assert.ok(rag.prompt(turn).includes(q));
+  }
+  const compared = retrieve('Compare the NTP ESB and NTP Message Router');
+  assert.deepEqual(Array.from(compared.evidence, (e) => e.links[0].href).sort(), [...camel].sort());
+  const context = compared.evidence.map((e) => e.id);
+  assert.deepEqual(Array.from(retrieve('What technologies do both use?', context).evidence, (e) => e.links[0].href).sort(), [...camel].sort());
+  assert.equal(retrieve('What technology does this project use?', [], camel[0]).evidence[0].links[0].href, camel[0]);
+  assert.match(retrieve('Dan wada karanne koheda?').evidence[0].text, /Senior Software Engineer at DirectFN/);
+  assert.ok(rag.fromSources(retrieve('Dan wada karanne kawada idan da?')).text.includes(data['professional-experience.json'][0].startDate));
+  assert.equal(retrieve('Can you tell me where he works these days?', context).evidence[0].title, retrieve('Dan wada karanne koheda?').evidence[0].title);
+  assert.ok(retrieve('Where did he study?').evidence[0].text.includes(data['education.json'][0].institute));
+  assert.ok(retrieve('What is his highest degree?').evidence[0].text.includes(data['education.json'][0].degree));
+  assert.deepEqual(Array.from(retrieve('Can I get his phone number and email?').evidence, (r) => r.title).sort(), ['Email address', 'Phone number']);
+  for (const q of ['What was the budget of NTP ESB?', 'What is his salary?', 'Does he work at Google?', 'Did NTP ESB use Rust?', 'Which projects use Java and Rust?']) {
+    const turn = retrieve(q);
+    assert.equal(turn.evidence.length, 0, q);
+    assert.equal(turn.canRewrite, false, q);
+  }
+  assert.match(retrieve('Who employs him nowadays?').evidence[0].title, /DirectFN/);
+  assert.match(retrieve('Where does he clock in?').evidence[0].title, /DirectFN/);
+  assert.match(rag.fromSources(retrieve('Who puts him on the payroll?')).text, /DirectFN/);
+  const vague = retrieve('What is his nine-to-five?');
+  assert.equal(vague.canRewrite, true);
+  const translated = retrieve(vague.question, [], undefined, 'current employer');
+  assert.ok(translated.evidence[0].title.includes('DirectFN'));
+  assert.ok(rag.prompt(translated).includes(vague.question));
+  const unrelatedTopic = retrieve(vague.question, [], undefined, 'certifications');
+  assert.ok(unrelatedTopic.evidence.length > 0);
+  assert.equal(rag.fromSources(unrelatedTopic).links.length, 0);
+});
+
+test('model responses resolve only to the retrieved records and keep exact contact details and figures', () => {
+  const t = retrieve('Email address eka mokakda?');
+  const good = rag.resolve(t, JSON.stringify({answer: profile.email, sources: ['1']}));
+  assert.equal(good.text, profile.email);
+  assert.deepEqual(hrefs(good), ['mailto:' + profile.email, '#contact']);
+  assert.equal(rag.resolve(t, 'broken JSON'), null);
+  assert.equal(rag.resolve(t, JSON.stringify({answer: profile.email, sources: [88]})), null);
+  assert.equal(rag.resolve(t, JSON.stringify({answer: 'Email hello@example.com', sources: [1]})), null);
+  assert.equal(rag.resolve(t, JSON.stringify({answer: 'Visit https://example.com', sources: [1]})), null);
+  const work = retrieve('Tell me about NTP ESB');
+  assert.equal(rag.resolve(work, JSON.stringify({answer: 'The project delivered 999 secure integrations.', sources: [1]})), null);
+  assert.equal(rag.resolve(t, '{"answer":"","sources":[]}'), null);
+  assert.equal(rag.fromSources(t).text, profile.email);
+  assert.equal(rag.resolve(retrieve('What is his salary?'), '{"answer":"","sources":[]}').links.length, 0);
+  const compare = retrieve('Compare the NTP ESB and NTP Message Router.');
+  const paraphrase = 'NTP ESB integrates third-party systems. NTP Message Router handles notification workflows.';
+  assert.deepEqual(hrefs(rag.resolve(compare, JSON.stringify({answer: paraphrase}))).sort(), hrefs(rag.fromSources(compare)).sort());
+  assert.deepEqual(hrefs(rag.resolve(compare, paraphrase + ' [1, 2]')).sort(), hrefs(rag.fromSources(compare)).sort());
+  assert.equal(rag.resolve(compare, paraphrase + ' [9]'), null);
+  assert.equal(rag.resolve(compare, paraphrase + '\nUsed records: [1][2].').text, paraphrase);
+  assert.equal(rag.resolve(compare, JSON.stringify({answer: 'NTP ESB integrates third-party systems.', sources: [1]})), null);
+  const list = retrieve('Which projects use JavaScript?');
+  assert.deepEqual(Array.from(list.evidence[0].links, (l) => l.href), projects.filter((p) => p.techStack.includes('JavaScript')).map(projectPath));
+  const count = retrieve('How many projects use Apache Camel?');
+  assert.equal(count.evidence[0].members.length, 2);
+  assert.equal(rag.resolve(count, '{"answer":"Only 1 project uses Apache Camel.","sources":[2]}'), null);
+  assert.equal(rag.resolve(count, '{"answer":"2 projects list Apache Camel.","sources":[1]}').links.length, 2);
+  assert.ok(!index.records.some((r) => r.kind === 'communitySessions'));
+  const edit = rag.buildIndex({ ...knowledge, contact: { email: 'updated@example.org' } });
+  assert.ok(rag.retrieve('What is his email?', edit).evidence[0].text.includes('updated@example.org'));
+});

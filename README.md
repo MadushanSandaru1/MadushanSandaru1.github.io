@@ -25,7 +25,13 @@ node --test tests/portfolio.test.mjs
 
 The build writes the homepage, [project archive](projects.html), pages under `projects/`, `css/main.css`, `robots.txt`, and `sitemap.xml`. Commit the generated files together with their source changes when publishing through GitHub Pages.
 
-The **Ask my portfolio** button opens an English and Singlish question panel on each page. The build derives its answer data in `js/ask-data.js` from the published portfolio sections. The browser loads the data and question matcher when the panel opens. Questions stay in the browser.
+## Ask my portfolio
+
+Open the homepage or a project page over HTTPS or localhost, select **Ask my portfolio**, and ask in English or Singlish. On the first AI question, **Download & answer** saves a 397 MB model in this site's browser storage. **Use portfolio sources** gives an immediate answer from the published records. Opening the HTML directly from disk also supports source answers.
+
+The browser ranks passages from published projects, work history, contact details, writing, and other enabled sections. When a question has too little matching text, the model can identify its topic in English and search again. It answers using the retrieved passages and the visitor’s question. Simple contact and workplace answers support Singlish phrasing. Longer technical answers can use English. Supporting links come from the cited portfolio records. Rebuild after editing the JSON to update the evidence.
+
+Questions and generated answers stay on the device. The first model transfer comes from Hugging Face. Later visits reuse the cached weights until the browser clears the site's storage. Generation speed depends on the device. The pinned runtime and its license notices are under `assets/vendor/wllama-2.3.7/`. [Qwen3-0.6B model file](https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/blob/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf) · [wllama](https://github.com/ngxson/wllama)
 
 ## Update the portfolio
 

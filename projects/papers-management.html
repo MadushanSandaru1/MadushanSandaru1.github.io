@@ -188,12 +188,19 @@
         </div>
         <div class="ask-log" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions"></div>
       </div>
+      <div class="ask-model-state" data-ask-state hidden>
+        <p role="status" data-ask-status></p>
+        <div class="ask-model-actions">
+          <button type="button" class="button button-primary" data-ask-download hidden>Download &amp; answer</button>
+          <button type="button" class="button button-secondary" data-ask-sources hidden>Use portfolio sources</button>
+          <button type="button" class="button button-secondary" data-ask-stop hidden>Stop</button>
+        </div>
+      </div>
       <form class="ask-form">
         <label class="sr-only" for="ask-question">Your portfolio question</label>
         <input id="ask-question" name="question" type="text" maxlength="400" placeholder="Ask about the portfolio…" enterkeyhint="send" autocomplete="off" required>
         <button class="button button-primary ask-send" type="submit" aria-label="Send question"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20V5m-6 6 6-6 6 6"/></svg></button>
       </form>
-      <span class="sr-only" role="status" data-ask-status></span>
     </div>
   </div>
 </body>
