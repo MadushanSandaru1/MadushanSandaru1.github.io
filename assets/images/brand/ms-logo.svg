@@ -1,30 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
-  <title id="title">MS monogram logo</title>
-  <desc id="desc">A dark rounded-square logo with cyan-to-blue border and MS letters.</desc>
-  <defs>
-    <linearGradient id="edgeGradient" x1="38" y1="46" x2="474" y2="466" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#22e6f2"/>
-      <stop offset="0.48" stop-color="#36a9ff"/>
-      <stop offset="1" stop-color="#6b6cff"/>
-    </linearGradient>
-    <linearGradient id="letterGradient" x1="92" y1="166" x2="424" y2="346" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#22e6f2"/>
-      <stop offset="0.52" stop-color="#2ea8ff"/>
-      <stop offset="1" stop-color="#5d6dff"/>
-    </linearGradient>
-    <radialGradient id="surfaceGlow" cx="50%" cy="42%" r="72%">
-      <stop offset="0" stop-color="#112844"/>
-      <stop offset="0.58" stop-color="#07182b"/>
-      <stop offset="1" stop-color="#020813"/>
-    </radialGradient>
-    <filter id="letterShadow" x="-10%" y="-10%" width="120%" height="125%">
-      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#00060d" flood-opacity="0.55"/>
-    </filter>
-    <filter id="outerGlow" x="-12%" y="-12%" width="124%" height="124%">
-      <feDropShadow dx="0" dy="0" stdDeviation="5" flood-color="#36a9ff" flood-opacity="0.38"/>
-    </filter>
-  </defs>
-  <rect width="512" height="512" rx="52" fill="#020813"/>
-  <rect x="18" y="18" width="476" height="476" rx="72" fill="url(#surfaceGlow)" stroke="url(#edgeGradient)" stroke-width="8" filter="url(#outerGlow)"/>
-  <text x="256" y="342" fill="url(#letterGradient)" filter="url(#letterShadow)" text-anchor="middle" font-family="Inter, Montserrat, Arial, sans-serif" font-size="194" font-weight="900" letter-spacing="-14">MS</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <title>MS favicon</title>
+  <rect width="32" height="32" rx="6" fill="#2d4cdb"/>
+  <path fill="#fff" d="
+    M2 7h4l4.5 8 4.5-8h3v3.5C18.9 8.1 20.4 7 22.2 7H30l-2 4h-5.8
+    c-.9 0-1.5.6-1.5 1.5s.6 1.5 1.5 1.5h3.2c2.9 0 4.6 2.4 4.6 5.4
+    0 3.1-1.8 5.6-4.6 5.6H14l2.2-4h8.6c1 0 1.6-.6 1.6-1.5
+    S25.8 18 24.8 18h-3.1c-1.8 0-3-.8-3.7-2.3l-3 4.1v-5.6L10 22l-4.5-7.8V25H2Z"/>
 </svg>

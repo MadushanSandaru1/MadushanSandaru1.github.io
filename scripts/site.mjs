@@ -18,11 +18,10 @@ function header({ profile, root, kind, visible }) {
     const href = workPage ? root + archivePath : homeSection(id);
     return `<a href="${href}"${kind === 'home' ? ` data-nav-section="${id}"` : ''}${workPage ? ' class="nav-selected"' : ''}${workPage && kind === 'archive' ? ' aria-current="page"' : ''}>${label}</a>`;
   }).join('\n');
-  const initials = profile.name.trim().split(/\s+/).slice(0, 2).map((word) => word[0]).join('');
   return `<header class="site-header">
   <div class="container header-inner">
     <a class="brand" href="${kind === 'home' ? (visible('hero') ? '#hero' : '#top') : homepage}">
-      <span class="brand-mark" aria-hidden="true">${esc(initials)}</span>
+      <img class="brand-mark" src="${root}assets/images/brand/ms-monogram.svg" width="56" height="24" alt="">
       <span class="brand-name">${esc(profile.name)}</span>
     </a>
     <nav class="desktop-nav" aria-label="Primary navigation">${links}</nav>
@@ -84,7 +83,8 @@ ${generatedMarker}
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   ${pageMeta(metadata)}
-  <link rel="icon" type="image/svg+xml" href="${root}assets/images/brand/ms-logo.svg">
+  <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="${root}favicon.ico">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="${root}assets/images/brand/ms-logo.svg?v=2">
   <script>
     try {
       const savedTheme = localStorage.getItem('portfolio-theme');

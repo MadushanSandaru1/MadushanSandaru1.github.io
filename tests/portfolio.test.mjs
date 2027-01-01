@@ -38,6 +38,19 @@ test('generated pages, sitemap, robots.txt, and CSS stay synchronized', () => {
   execFileSync(process.execPath, ['scripts/build.mjs', '--check'], { cwd: root });
 });
 
+test('every header pairs the MS mark with the profile name and resolves both tab icon formats', () => {
+  for (const path of pages) {
+    const html = read(path);
+    const brand = html.match(/<a class="brand"[^>]*>([\s\S]*?)<\/a>/)?.[1] || '';
+    const prefix = path.startsWith('projects/') ? '../' : '';
+    assert.ok(brand.includes(`src="${prefix}assets/images/brand/ms-monogram.svg"`), path);
+    assert.match(brand, /<img\b[^>]*\balt=""/);
+    assert.ok(brand.includes(`<span class="brand-name">${esc(profile.name)}</span>`), path);
+    const icons = Array.from(html.matchAll(/<link rel="icon"[^>]*href="([^"]+)"/g), ([, href]) => new URL(href, file(path)).pathname);
+    assert.deepEqual(icons, [file('favicon.ico').pathname, file('assets/images/brand/ms-logo.svg').pathname], path);
+  }
+});
+
 test('homepage ships identity, experience, selected work, articles, and the CV request in the initial HTML', () => {
   assert.match(home, /<h1 id="hero-name">Madhushan <span class="hero-last">Sandaruwan/);
   assert.match(home, /href="#request-cv">.*Request CV<\/a>/);
