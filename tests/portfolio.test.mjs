@@ -42,6 +42,8 @@ test('homepage ships identity, experience, selected work, articles, and the CV r
   assert.match(home, /<h1 id="hero-name">Madhushan <span class="hero-last">Sandaruwan/);
   assert.match(home, /href="#request-cv">.*Request CV<\/a>/);
   assert.ok(home.includes('id="request-cv"'));
+  assert.ok(home.includes('<span data-submit-label>Send message</span>'));
+  assert.match(home, /<button type="reset"[^>]*>Clear<\/button>/);
   const { subject, message } = profile.cvRequest;
   assert.ok(home.includes(`data-cv-subject="${esc(subject)}" data-cv-message="${esc(message)}"`));
   assert.ok(home.includes(esc(`mailto:${profile.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`)));
@@ -148,7 +150,7 @@ test('requesting the CV prefills both fields without sending or replacing a gene
     elements: Object.fromEntries(['name', 'email', 'subject', 'message'].map((name) => [name, field(name)])),
     querySelector: (selector) => selector.startsWith('button') ? button : status
   });
-  const document = { querySelector: () => form };
+  const document = Object.assign(new EventTarget(), { querySelector: () => form });
   vm.runInNewContext(read('js/contact.js'), { window, document });
   window.PortfolioContact.init({});
   const navigate = (hash) => {
@@ -164,7 +166,7 @@ test('requesting the CV prefills both fields without sending or replacing a gene
   assert.equal(fields.name.value, 'Visitor');
   assert.equal(fields.subject.value, subject);
   assert.equal(fields.message.value, message);
-  assert.equal(label.textContent, 'Send CV request');
+  assert.equal(label.textContent, 'Send message');
   fields.message.value += ' We are hiring a backend engineer.';
   navigate('#contact');
   assert.equal(fields.subject.value, 'Speaking invitation');
@@ -172,6 +174,17 @@ test('requesting the CV prefills both fields without sending or replacing a gene
   assert.equal(label.textContent, 'Send message');
   navigate('#request-cv');
   assert.ok(fields.message.value.endsWith('We are hiring a backend engineer.'));
+
+  form.dispatchEvent(new Event('reset'));
+  for (const control of Object.values(fields)) control.value = ''; // Native reset after the event.
+  assert.equal(focused, 'name');
+  assert.equal(status.textContent, 'Form cleared.');
+  navigate('#contact');
+  assert.equal(fields.subject.value, 'Speaking invitation');
+  assert.equal(fields.message.value, 'Would you speak at our event?');
+  navigate('#request-cv');
+  assert.equal(fields.subject.value, subject);
+  assert.equal(fields.message.value, message);
 });
 
 test('project filters expose all, featured, and category selections with accessible state', () => {

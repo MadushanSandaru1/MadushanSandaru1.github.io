@@ -234,6 +234,7 @@ function contact(profile, links, emailConfig) {
         <label>Message<textarea name="message" rows="4" required></textarea></label>
         <div class="form-footer">
           <button type="submit" class="button button-primary"><span data-submit-label>Send message</span> ${icon('arrow-up-right')}</button>
+          <button type="reset" class="button button-secondary">Clear</button>
           <p class="form-status" data-contact-status role="status"></p>
         </div>
       </form>

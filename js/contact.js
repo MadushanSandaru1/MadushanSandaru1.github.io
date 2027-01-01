@@ -98,10 +98,15 @@
     if (!form) return;
     const button = form.querySelector('button[type="submit"]');
     const label = button.querySelector('[data-submit-label]') || button.firstChild;
+    const submitLabel = label.textContent;
     const { subject, message } = form.elements;
     const drafts = {};
     let mode = 'contact';
-    const submitLabel = () => mode === 'cv' ? 'Send CV request' : 'Send message';
+
+    function setSending(sending) {
+      for (const action of form.querySelectorAll('button')) action.disabled = sending;
+      label.textContent = sending ? 'Sending…' : submitLabel;
+    }
 
     function fillDraft() {
       const draft = drafts[mode];
@@ -112,18 +117,34 @@
     function syncMode() {
       const next = form.dataset.cvSubject && window.location.hash === '#request-cv' ? 'cv' : 'contact';
       if (next === mode) return;
-      drafts[mode] = { subject: subject.value, message: message.value };
+      if (subject.value || message.value) drafts[mode] = { subject: subject.value, message: message.value };
+      else delete drafts[mode];
       mode = next;
       fillDraft();
-      if (!button.disabled) {
-        label.textContent = submitLabel();
-        setStatus(form, '', '');
-      }
+      if (!button.disabled) setStatus(form, '', '');
       if (mode === 'cv') {
         const nextField = [form.elements.name, form.elements.email].find((field) => !field.value.trim()) || subject;
         nextField.focus({ preventScroll: true });
       }
     }
+
+    form.addEventListener('reset', () => {
+      delete drafts[mode];
+      if (!button.disabled) {
+        setStatus(form, 'Form cleared.', 'info');
+        form.elements.name.focus();
+      }
+    });
+
+    // A second Request CV click on the same fragment does not fire hashchange.
+    document.addEventListener('click', (event) => {
+      if (mode !== 'cv' || subject.value || message.value || event.defaultPrevented ||
+          event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (event.target.closest('a[href="#request-cv"]')) {
+        fillDraft();
+        setStatus(form, '', '');
+      }
+    });
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -139,8 +160,7 @@
       }
 
       const submittedMode = mode;
-      button.disabled = true;
-      label.textContent = 'Sending…';
+      setSending(true);
       setStatus(form, 'Sending your message…', 'loading');
       try {
         const client = await loadClient().catch(() => null);
@@ -154,7 +174,6 @@
         if (mode === submittedMode) {
           const current = getFields(form, config);
           if (Object.keys(fields).every((key) => current[key] === fields[key])) {
-            delete drafts[mode];
             form.reset();
             fillDraft();
           }
@@ -167,8 +186,7 @@
       } catch {
         setStatus(form, 'Your message could not be sent. Please try again or use the email link.', 'error');
       } finally {
-        button.disabled = false;
-        label.textContent = submitLabel();
+        setSending(false);
       }
     });
     form.hidden = false;
