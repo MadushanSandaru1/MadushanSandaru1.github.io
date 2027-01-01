@@ -1,5 +1,6 @@
 [
   {
+    "slug": "ntp-esb",
     "name": "Enterprise Service Bus (NTP ESB) Integrations",
     "featured": true,
     "highlight": "25+ secure integrations",
@@ -19,6 +20,7 @@
     ]
   },
   {
+    "slug": "api-gateway",
     "name": "Light-weight API Gateway",
     "featured": true,
     "highlight": "Delivered to 5+ clients",
@@ -38,6 +40,7 @@
     ]
   },
   {
+    "slug": "ntp-message-router",
     "name": "Notification Server (NTP Message Router)",
     "featured": true,
     "highlight": "10+ SMS gateway integrations",
@@ -57,6 +60,7 @@
     ]
   },
   {
+    "slug": "integration-testing-simulators",
     "name": "Integration Testing Simulators",
     "category": "Tooling",
     "type": "Enterprise",
@@ -74,6 +78,7 @@
     ]
   },
   {
+    "slug": "fuel-pass-sri-lanka",
     "name": "Fuel Pass Platform Sri Lanka",
     "category": "Full Stack",
     "type": "Personal",
@@ -92,6 +97,7 @@
     ]
   },
   {
+    "slug": "fot-canteen-management",
     "name": "FOT Canteen Management System",
     "category": "Full Stack",
     "type": "University",
@@ -135,6 +141,7 @@
     ]
   },
   {
+    "slug": "java-rmi-chat",
     "name": "RMI ChatApp / Java RMI Chat Application",
     "category": "Desktop",
     "type": "University",
@@ -173,6 +180,7 @@
     ]
   },
   {
+    "slug": "abhaya-car-rental",
     "name": "Abhaya Car Rental Management System",
     "category": "Full Stack",
     "type": "University",
@@ -231,6 +239,7 @@
     ]
   },
   {
+    "slug": "digimart",
     "name": "DigiMart Online Store",
     "category": "Full Stack",
     "type": "University",
@@ -314,6 +323,7 @@
     ]
   },
   {
+    "slug": "chefguru-management",
     "name": "ChefGuru Hotel Management System",
     "category": "Desktop",
     "type": "University",
@@ -362,6 +372,7 @@
     ]
   },
   {
+    "slug": "chefguru-website",
     "name": "ChefGuru Website",
     "category": "Web",
     "type": "University",
@@ -405,6 +416,7 @@
     ]
   },
   {
+    "slug": "aarogya-hospital-management",
     "name": "Aarogya Hospital Management System",
     "category": "Full Stack",
     "type": "University",
@@ -463,6 +475,7 @@
     ]
   },
   {
+    "slug": "fingerprint-voting",
     "name": "Fingerprint-based Voting System",
     "category": "Full Stack",
     "type": "Competition",
@@ -536,6 +549,7 @@
     ]
   },
   {
+    "slug": "tecmis",
     "name": "TECMIS Management Information System",
     "category": "Desktop",
     "type": "University",
@@ -574,6 +588,7 @@
     ]
   },
   {
+    "slug": "student-management",
     "name": "Student Management System",
     "category": "Web",
     "type": "Personal",
@@ -607,6 +622,7 @@
     ]
   },
   {
+    "slug": "icc-concrete-mixture-counter",
     "name": "ICC Concrete Mixture Counter",
     "category": "Tooling",
     "type": "Competition",
@@ -625,6 +641,7 @@
     ]
   },
   {
+    "slug": "faculty-of-technology-website",
     "name": "Website for Faculty of Technology, University of Ruhuna",
     "category": "Web",
     "type": "University",
@@ -668,6 +685,7 @@
     ]
   },
   {
+    "slug": "lanka-premier-league-website",
     "name": "Website for Lanka Premier League",
     "category": "Web",
     "type": "Competition",
@@ -711,6 +729,7 @@
     ]
   },
   {
+    "slug": "nishshankamalla-website",
     "name": "Website for Sri Nishshankamalla Maha Vidyalaya",
     "category": "Web",
     "type": "Community",
@@ -754,6 +773,7 @@
     ]
   },
   {
+    "slug": "papers-management",
     "name": "Papers Management System for Faculty of Technology",
     "category": "Web",
     "type": "Community",
@@ -782,6 +802,7 @@
     ]
   },
   {
+    "slug": "aiesec-leadership-application",
     "name": "AIESEC in University of Ruhuna Leadership Body Application",
     "category": "Web",
     "type": "Community",

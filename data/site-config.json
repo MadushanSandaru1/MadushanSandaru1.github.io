@@ -1,21 +1,14 @@
 {
   "site": {
     "title": "Madhushan Sandaruwan | Senior Software Engineer",
-    "description": "Portfolio of Madhushan Sandaruwan, a Senior Software Engineer from Sri Lanka specializing in backend systems, enterprise integrations, fintech platforms, microservices, APIs, and middleware.",
-    "canonicalUrl": "https://madushansandaru1.github.io",
-    "keywords": [
-      "Madhushan Sandaruwan",
-      "Senior Software Engineer",
-      "Enterprise Integration",
-      "Java Developer",
-      "Spring Boot",
-      "Apache Camel",
-      "Microservices",
-      "API Gateway",
-      "Fintech",
-      "DirectFN",
-      "Sri Lanka"
-    ]
+    "description": "Madhushan Sandaruwan is a Senior Software Engineer in Sri Lanka. Explore his fintech APIs and enterprise integrations built with Java, Spring Boot, and Apache Camel.",
+    "canonicalUrl": "https://madushansandaru1.github.io/",
+    "shareImage": {
+      "src": "assets/images/brand/portfolio-share.jpg",
+      "alt": "Madhushan Sandaruwan, Senior Software Engineer and Enterprise Integration Specialist",
+      "width": 1200,
+      "height": 630
+    }
   },
   "sections": {
     "hero": true,

@@ -3,190 +3,185 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
-const data = Object.fromEntries(readdirSync(new URL('../data/', import.meta.url)).map((file) => [file, JSON.parse(read('data/' + file))]));
+import { esc } from '../scripts/html.mjs';
+import { projectPath } from '../scripts/projects.mjs';
 
-test('all referenced local assets exist and JavaScript parses', () => {
+const root = new URL('../', import.meta.url);
+const file = (path) => new URL(path, root);
+const read = (path) => readFileSync(file(path), 'utf8');
+const data = Object.fromEntries(readdirSync(file('data/')).map((name) => [name, JSON.parse(read('data/' + name))]));
+const { 'site-config.json': config, 'profile.json': profile, 'projects.json': projects } = data;
+const homeUrl = new URL(config.site.canonicalUrl);
+const home = read('index.html');
+const archive = read('projects.html');
+const pages = ['index.html', 'projects.html', ...projects.map(projectPath)];
+
+test('all referenced local assets exist and browser scripts parse', () => {
   function inspect(value) {
-    if (typeof value === 'string' && value.startsWith('assets/')) assert.ok(existsSync(new URL('../' + value, import.meta.url)), value);
+    if (typeof value === 'string' && value.startsWith('assets/')) assert.ok(existsSync(file(value)), value);
     else if (value && typeof value === 'object') Object.values(value).forEach(inspect);
   }
   inspect(data);
-  for (const file of readdirSync(new URL('../js/', import.meta.url))) new vm.Script(read('js/' + file));
+  for (const name of readdirSync(file('js/'))) new vm.Script(read(`js/${name}`));
+
+  for (const path of pages) {
+    const html = read(path);
+    for (const [, href] of html.matchAll(/\b(?:href|src)="([^"#]+)(?:#[^"]*)?"/g)) {
+      if (/^[a-z]+:/i.test(href)) continue;
+      assert.ok(existsSync(new URL(href, file(path))), `${path} links to ${href}`);
+    }
+  }
 });
 
-test('generated HTML and CSS stay synchronized', () => {
-  execFileSync(process.execPath, ['scripts/build.mjs', '--check'], { cwd: new URL('../', import.meta.url) });
-  const html = read('index.html');
-  assert.ok(html.includes('<h1>' + data['profile.json'].name + '</h1>'));
-  assert.ok(html.includes('href="' + data['profile.json'].resume.downloadUrl + '" download'));
-  assert.match(html, /property="og:image" content="https:\/\//);
+test('generated pages, sitemap, robots.txt, and CSS stay synchronized', () => {
+  execFileSync(process.execPath, ['scripts/build.mjs', '--check'], { cwd: root });
 });
 
-function loader(failures = [], overrides = {}) {
-  const requested = [];
-  const context = {window:{}, AbortController, setTimeout, clearTimeout, console:{warn(){}}, fetch:async (path) => {
-    requested.push(path);
-    if (failures.includes(path)) throw new Error('Simulated failure');
-    return {ok:true,json:async () => overrides[path] ?? data[path.replace('data/','')]};
-  }};
-  vm.runInNewContext(read('js/data-loader.js'), context);
-  return {load:context.window.PortfolioDataLoader.loadPortfolioData, requested};
-}
-
-test('disabled sections are not requested', async () => {
-  const {load, requested} = loader();
-  const result = await load();
-  assert.equal(requested.includes('data/community-sessions.json'), false);
-  assert.equal(result.projects.length, 21);
+test('homepage ships identity, experience, selected work, articles, CV, and contact in the initial HTML', () => {
+  assert.match(home, /<h1 id="hero-name">Madhushan <span class="hero-last">Sandaruwan/);
+  assert.ok(home.includes(`href="${profile.resume.downloadUrl}" download`));
+  assert.ok(home.includes(`href="mailto:${profile.email}"`));
+  assert.ok(home.includes('id="professional-experience"'));
+  assert.ok(home.includes(esc(data['professional-experience.json'][0].summary)));
+  assert.ok(home.includes(esc(data['blog.json'][0].title)));
+  assert.ok(home.includes(esc(data['education.json'][0].degree)));
+  const featured = projects.filter(({ featured }) => featured);
+  assert.equal((home.match(/class="project-card"/g) || []).length, featured.length);
+  for (const project of featured) assert.ok(home.includes(`href="${projectPath(project)}"`));
+  assert.ok(!home.includes('id="community-sessions"'), 'Disabled sessions should stay unpublished');
+  assert.ok(!home.includes('<script defer src="https:'), 'Initial rendering should use local assets');
 });
 
-test('optional fetch failures preserve the profile and record recovery state', async () => {
-  const {load} = loader(['data/projects.json']);
-  const result = await load();
-  assert.equal(result.profile.name, data['profile.json'].name);
-  assert.equal(result.projects.length, 0);
-  assert.ok(result.failedSections.includes('projects'));
+test('project archive exposes every project through a crawlable link and detail page', () => {
+  for (const project of projects) {
+    const detail = projectPath(project);
+    assert.ok(archive.includes(`href="${detail}"`), detail);
+    const html = read(detail);
+    assert.ok(html.includes(esc(project.name)));
+    assert.ok(html.includes(esc(project.description)));
+    assert.ok(html.includes(esc(project.problemSolved)));
+    for (const image of project.images) assert.ok(html.includes(`../${image.gallerySrc || image.src}`), image.src);
+  }
 });
 
-test('required profile failures reject instead of rendering an empty identity', async () => {
-  await assert.rejects(loader(['data/profile.json']).load());
-});
-
-test('malformed optional section data is isolated', async () => {
-  const result = await loader([], {'data/projects.json':{bad:true}}).load();
-  assert.equal(result.projects.length, 0);
-  assert.ok(result.failedSections.includes('projects'));
+test('every page has a unique canonical URL, metadata, schema, and sitemap entry', () => {
+  const urls = [];
+  const titles = new Set();
+  for (const path of pages) {
+    const html = read(path);
+    assert.equal((html.match(/<h1[ >]/g) || []).length, 1, path);
+    const canonical = html.match(/rel="canonical" href="([^"]+)"/)?.[1];
+    assert.equal(canonical, new URL(path === 'index.html' ? '' : path, homeUrl).href);
+    assert.ok(html.includes(`property="og:url" content="${canonical}"`));
+    assert.match(html, /name="description" content="[^"]+"/);
+    const ogImage = html.match(/property="og:image" content="(https:[^"]+)"/)?.[1];
+    assert.ok(ogImage?.startsWith(homeUrl.href) && existsSync(file(ogImage.slice(homeUrl.href.length))), path);
+    const title = html.match(/<title>([^<]+)<\/title>/)?.[1];
+    assert.ok(title && !titles.has(title), path);
+    titles.add(title);
+    const schema = JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1]);
+    assert.equal(schema.url, canonical);
+    if (path === 'index.html') {
+      assert.equal(schema['@type'], 'ProfilePage');
+      assert.equal(schema.mainEntity['@type'], 'Person');
+      assert.equal(schema.mainEntity.name, profile.name);
+      assert.ok(schema.mainEntity.sameAs.some((url) => url.startsWith('https://www.linkedin.com/')));
+    } else if (path === 'projects.html') {
+      assert.equal(schema.mainEntity.itemListElement.length, projects.length);
+    } else {
+      assert.equal(schema.breadcrumb.itemListElement.at(-1).item, canonical);
+      assert.ok(schema.about.name);
+    }
+    urls.push(canonical);
+  }
+  assert.deepEqual(Array.from(read('sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g), ([, url]) => url), urls);
+  assert.ok(read('robots.txt').includes(`Sitemap: ${new URL('sitemap.xml', homeUrl).href}`));
 });
 
 test('theme remains functional when browser storage throws', () => {
-  const handlers = {}, attrs = {};
-  const context = {window:{PortfolioIcons:{icon:()=>''},matchMedia:()=>({matches:false,addEventListener(){}})},
-    document:{documentElement:{setAttribute:(key,value)=>{attrs[key]=value;},getAttribute:(key)=>attrs[key]}},
-    localStorage:{getItem(){throw new Error('blocked');},setItem(){throw new Error('blocked');}},
-    $:()=>({html(){},attr(){},on:(event,handler)=>{handlers[event]=handler;}})};
-  vm.runInNewContext(read('js/theme.js'),context);
-  context.window.PortfolioTheme.initTheme();
-  assert.equal(attrs['data-theme'],'dark');
+  const handlers = {};
+  const html = { dataset: {} };
+  const button = {
+    dataset: {},
+    hidden: true,
+    setAttribute(key, value) { this[key] = value; },
+    addEventListener(name, handler) { handlers[name] = handler; }
+  };
+  const document = {
+    documentElement: html,
+    querySelector: (selector) => selector === '[data-theme-toggle]' ? button : null,
+    querySelectorAll: () => [],
+    getElementById: () => null,
+    addEventListener() {}
+  };
+  const window = {
+    location: { hash: '' },
+    matchMedia: () => ({ matches: true, addEventListener() {} }),
+    addEventListener() {}
+  };
+  const localStorage = { setItem() { throw new Error('blocked'); } };
+  vm.runInNewContext(read('js/app.js'), { document, window, localStorage });
+  assert.equal(button.hidden, false);
+  assert.equal(button.dataset.mode, 'dark');
   handlers.click();
-  assert.equal(attrs['data-theme'],'light');
+  assert.equal(html.dataset.theme, 'light');
+  assert.equal(button['aria-label'], 'Switch to dark theme');
 });
 
-test('project filters expose featured, all, and category selections with accessible state', () => {
+test('project filters expose all, featured, and category selections with accessible state', () => {
   function element(dataset) {
-    return {dataset, hidden:false, attrs:{}, classList:{toggle(){}}, setAttribute(key,value){this.attrs[key]=value;}, addEventListener(event,callback){this[event]=callback;}};
+    return {
+      dataset,
+      hidden: false,
+      attrs: {},
+      setAttribute(key, value) { this.attrs[key] = value; },
+      addEventListener(event, callback) { this[event] = callback; }
+    };
   }
-  const cards = data['projects.json'].map((item) => element({featured:String(Boolean(item.featured)),projectCategory:item.category}));
-  const buttons = ['Featured','All','Integration'].map((filter) => element({filter}));
+  const cards = projects.map((item) => element({ featured: String(Boolean(item.featured)), projectCategory: item.category }));
+  const buttons = ['All', 'Featured', 'Integration'].map((filter) => element({ filter }));
+  const filterBar = { hidden: true };
   const status = {};
-  const context = {window:{},document:{querySelectorAll:(selector)=>selector === '.filter-chip' ? buttons : cards,querySelector:()=>status}};
+  const context = {
+    window: {},
+    document: {
+      querySelectorAll: (selector) => selector === '.filter-chip' ? buttons : cards,
+      querySelector: (selector) => selector === '.filter-bar' ? filterBar : status
+    }
+  };
   vm.runInNewContext(read('js/filters.js'), context);
   context.window.PortfolioFilters.init();
-  assert.equal(cards.filter((card)=>!card.hidden).length,3);
-  assert.equal(buttons[0].attrs['aria-pressed'],'true');
+  assert.equal(filterBar.hidden, false);
+  assert.equal(cards.filter((card) => !card.hidden).length, 21);
+  assert.equal(buttons[0].attrs['aria-pressed'], 'true');
   buttons[1].click();
-  assert.equal(cards.filter((card)=>!card.hidden).length,21);
-  assert.equal(buttons[0].attrs['aria-pressed'],'false');
+  assert.equal(cards.filter((card) => !card.hidden).length, 3);
+  assert.equal(buttons[0].attrs['aria-pressed'], 'false');
   buttons[2].click();
-  assert.equal(cards.filter((card)=>!card.hidden).length,1);
-  assert.match(status.textContent,/1 project/);
+  assert.equal(cards.filter((card) => !card.hidden).length, 1);
+  assert.match(status.textContent, /1 project/);
 });
 
 test('dialog traps focus and restores previous inert and focus state', () => {
   const handlers = {};
-  const document = {body:{children:[],classList:{add(){},remove(){}}},addEventListener:(event,fn)=>{handlers[event]=fn;}};
-  const control = () => ({isConnected:true,focus(){document.activeElement=this;},getClientRects(){return [1];}});
-  const trigger=control(), first=control(), last=control();
-  const background={inert:false}, alreadyInert={inert:true};
-  const modal={hidden:true,querySelector:()=>first,querySelectorAll:()=>[first,last]};
-  document.body.children=[background,alreadyInert,modal];
-  document.activeElement=trigger;
-  const context={window:{},document};
-  vm.runInNewContext(read('js/dialog.js'),context);
-  context.window.PortfolioDialog.open(modal,last);
-  assert.equal(background.inert,true);
-  handlers.keydown({key:'Tab',preventDefault(){}});
-  assert.equal(document.activeElement,first);
-  handlers.keydown({key:'Tab',shiftKey:true,preventDefault(){}});
-  assert.equal(document.activeElement,last);
-  handlers.keydown({key:'Escape',preventDefault(){}});
-  assert.equal(modal.hidden,true);
-  assert.equal(background.inert,false);
-  assert.equal(alreadyInert.inert,true);
-  assert.equal(document.activeElement,trigger);
-});
-
-test('file previews load the full embedded portfolio without fetching local JSON', async () => {
-  const html = read('index.html');
-  const snapshot = html.match(/<script id="portfolio-local-data" type="application\/json">([\s\S]*?)<\/script>/)[1];
-  let fetches = 0;
-  const context = {window:{location:{protocol:'file:'}},document:{getElementById:()=>({textContent:snapshot})},console:{warn(){}},fetch(){fetches++;throw new Error('Local JSON fetch blocked');}};
-  vm.runInNewContext(read('js/data-loader.js'),context);
-  const result = await context.window.PortfolioDataLoader.loadPortfolioData();
-  assert.equal(fetches,0);
-  assert.equal(result.profile.name,data['profile.json'].name);
-  assert.equal(result.projects.length,21);
-  assert.equal(result.certificateCourses.length,37);
-  assert.equal(result.professionalExperience.length,3);
-  assert.equal(result.failedSections.length,0);
-  assert.equal(result.communitySessions,undefined);
-});
-
-test('desktop and mobile scroll strips include every rendered section, including supporting topics', () => {
-  const html = read('index.html');
-  const config = data['site-config.json'];
-  const sections = Array.from(html.matchAll(/<section id="([^"]+)"[^>]*data-section="([^"]+)"/g))
-    .filter(([, , key]) => config.sections[key] !== false)
-    .map(([, id]) => ({id,querySelector:()=>({textContent:id === 'certificate-courses' ? 'Certificate Courses' : id})}));
-  const output = {};
-  const context = {window:{},document:{querySelectorAll:()=>sections},$:(selector)=>({html:(value)=>{output[selector]=value;}})};
-  vm.runInNewContext(read('js/renderer.js'),context);
-  context.window.PortfolioRenderer.renderNav();
-  for (const selector of ['[data-desktop-nav]','[data-mobile-nav]']) {
-    for (const section of sections) assert.ok(output[selector].includes(`href="#${section.id}"`), `${selector}: ${section.id}`);
-    assert.equal(output[selector].includes('href="#community-sessions"'),false);
-    assert.ok(output[selector].includes('Certificate Courses'));
-    assert.ok(output[selector].includes('data-nav-track'));
-    assert.ok(output[selector].includes('Scroll sections right'));
-    assert.equal(output[selector].includes('<details'),false);
-  }
-});
-
-test('active navigation follows section boundaries down and up, including long sections and page end', () => {
-  const context = {window:{}};
-  vm.runInNewContext(read('js/navigation.js'),context);
-  const sections = [0,800,9000].map((top,index)=>({id:String(index),getBoundingClientRect:()=>({top})}));
-  const pick = context.window.PortfolioNavigation.sectionAtViewport;
-  assert.equal(pick(sections,300,false).id,'0');
-  assert.equal(pick(sections,850,false).id,'1');
-  assert.equal(pick(sections,8000,false).id,'1');
-  assert.equal(pick(sections,9200,false).id,'2');
-  assert.equal(pick(sections,850,false).id,'1');
-  assert.equal(pick(sections,300,false).id,'0');
-  assert.equal(pick(sections,300,true).id,'2');
-});
-
-test('active link scrolls its horizontal track in either direction, with reduced-motion support', () => {
-  let reduced = false;
-  const calls = [];
-  const context = {window:{matchMedia:()=>({matches:reduced})}};
-  vm.runInNewContext(read('js/navigation.js'),context);
-  const track = {clientWidth:300,scrollWidth:1200,scrollLeft:100,getBoundingClientRect:()=>({left:10,right:310}),scrollTo:(options)=>calls.push(options)};
-  let rect = {left:400,right:500,width:100};
-  const link = {closest:()=>track,getBoundingClientRect:()=>rect};
-  const reveal = context.window.PortfolioNavigation.revealActiveLink;
-  reveal(link);
-  assert.equal(calls[0].left,390);
-  assert.equal(calls[0].behavior,'smooth');
-  rect = {left:-40,right:60,width:100};
-  reduced = true;
-  reveal(link);
-  assert.equal(calls[1].left,0);
-  assert.equal(calls[1].behavior,'instant');
-  rect = {left:50,right:150,width:100};
-  reveal(link);
-  assert.equal(calls.length,2,'visible links should not interrupt manual navbar scrolling');
-  track.clientWidth=0;
-  reveal(link);
-  assert.equal(calls.length,2,'hidden desktop/mobile tracks should not scroll');
+  const document = { body: { children: [], classList: { add() {}, remove() {} } }, addEventListener: (event, fn) => { handlers[event] = fn; } };
+  const control = () => ({ isConnected: true, focus() { document.activeElement = this; }, getClientRects() { return [1]; } });
+  const trigger = control(), first = control(), last = control();
+  const background = { inert: false }, alreadyInert = { inert: true };
+  const modal = { hidden: true, querySelector: () => first, querySelectorAll: () => [first, last] };
+  document.body.children = [background, alreadyInert, modal];
+  document.activeElement = trigger;
+  const context = { window: {}, document };
+  vm.runInNewContext(read('js/dialog.js'), context);
+  context.window.PortfolioDialog.open(modal, last);
+  assert.equal(background.inert, true);
+  handlers.keydown({ key: 'Tab', preventDefault() {} });
+  assert.equal(document.activeElement, first);
+  handlers.keydown({ key: 'Tab', shiftKey: true, preventDefault() {} });
+  assert.equal(document.activeElement, last);
+  handlers.keydown({ key: 'Escape', preventDefault() {} });
+  assert.equal(modal.hidden, true);
+  assert.equal(background.inert, false);
+  assert.equal(alreadyInert.inert, true);
+  assert.equal(document.activeElement, trigger);
 });

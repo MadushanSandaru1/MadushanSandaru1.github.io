@@ -1,102 +1,92 @@
 (function (window, document) {
-  let thankYouModal = null;
-
-  function hasValue(value) {
-    return value !== undefined && value !== null && String(value).trim() !== '';
-  }
+  const sdkUrl = 'https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js';
+  let thankYouModal;
 
   function isConfigured(config) {
-    if (!config || config.enabled !== true) return false;
-    return ['publicKey', 'serviceId', 'templateId'].every(function (key) {
-      return hasValue(config[key]) && !String(config[key]).startsWith('YOUR_EMAILJS_');
+    return config.enabled === true && ['publicKey', 'serviceId', 'templateId'].every((key) =>
+      config[key] && !String(config[key]).startsWith('YOUR_EMAILJS_'));
+  }
+
+  function loadClient() {
+    if (window.emailjs?.send) return Promise.resolve(window.emailjs);
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      function ready() {
+        window.clearTimeout(timer);
+        if (window.emailjs?.send) resolve(window.emailjs);
+        else {
+          script.remove();
+          reject(new Error('EmailJS SDK could not load.'));
+        }
+      }
+      const timer = window.setTimeout(ready, 8000);
+      script.src = sdkUrl;
+      script.onload = ready;
+      script.onerror = ready;
+      document.head.appendChild(script);
     });
   }
 
   function setStatus(form, message, state) {
     const status = form.querySelector('[data-contact-status]');
-    if (!status) return;
     status.textContent = message;
-    status.dataset.state = state || 'idle';
+    status.dataset.state = state;
   }
 
-  function setLoading(form, loading) {
-    const button = form.querySelector('button[type="submit"]');
-    if (!button) return;
-    button.disabled = loading;
-    button.dataset.originalText = button.dataset.originalText || button.innerHTML;
-    button.innerHTML = loading ? 'Sending...' : button.dataset.originalText;
+  function openThankYouModal(button) {
+    if (!thankYouModal) {
+      thankYouModal = document.createElement('div');
+      thankYouModal.className = 'message-modal';
+      thankYouModal.setAttribute('role', 'dialog');
+      thankYouModal.setAttribute('aria-modal', 'true');
+      thankYouModal.setAttribute('aria-labelledby', 'contact-thank-you-title');
+      thankYouModal.hidden = true;
+      thankYouModal.innerHTML = `
+        <div class="message-modal__backdrop" data-contact-modal-close></div>
+        <div class="message-modal__panel">
+          <h2 id="contact-thank-you-title">Message sent</h2>
+          <p>Thank you for reaching out.</p>
+          <button class="button button-primary" type="button" data-contact-modal-close>Done</button>
+        </div>`;
+      thankYouModal.addEventListener('click', (event) => {
+        if (event.target.closest('[data-contact-modal-close]')) PortfolioDialog.close();
+      });
+      document.body.appendChild(thankYouModal);
+    }
+    PortfolioDialog.open(thankYouModal, thankYouModal.querySelector('button'), button);
   }
 
-  function createThankYouModal() {
-    const modal = document.createElement('div');
-    modal.className = 'cv-modal contact-thank-you-modal';
-    modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-modal', 'true');
-    modal.setAttribute('aria-labelledby', 'contact-thank-you-title');
-    modal.setAttribute('hidden', '');
-    modal.innerHTML = `
-      <div class="cv-modal__backdrop" data-contact-modal-close></div>
-      <div class="cv-modal__panel" role="document">
-        <button class="cv-modal__close" type="button" data-contact-modal-close aria-label="Close thank you message">&times;</button>
-        <p class="kicker">Message sent</p>
-        <h3 id="contact-thank-you-title">Thank you for reaching out</h3>
-        <p>Your message has been sent successfully. I appreciate you taking the time to connect and will get back to you soon.</p>
-        <div class="cv-modal__actions">
-          <button class="button button-primary" type="button" data-contact-modal-close data-contact-modal-action>Done</button>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(modal);
-    return modal;
-  }
-
-  function getThankYouModal() {
-    thankYouModal = thankYouModal || createThankYouModal();
-    return thankYouModal;
-  }
-
-  function openThankYouModal(form) {
-    const modal = getThankYouModal();
-    PortfolioDialog.open(modal, modal.querySelector('[data-contact-modal-action]'), form.querySelector('button[type="submit"]'));
-  }
-
-  function closeThankYouModal() {
-    if (thankYouModal && !thankYouModal.hidden) PortfolioDialog.close();
-  }
-
-  function openMailto(config, fields) {
-    const to = config.fallbackEmail || fields.toEmail || '';
-    const subject = encodeURIComponent(fields.subject || 'Portfolio contact message');
+  function openDraft(form, fields) {
+    setStatus(form, 'Opening your email app with a draft. Send it there to complete your message.', 'info');
+    const subject = encodeURIComponent(fields.subject);
     const body = encodeURIComponent(`Name: ${fields.name}\nEmail: ${fields.email}\n\n${fields.message}`);
-    window.location.href = `mailto:${to}?subject=${subject}&body=${body}`;
+    window.location.href = `mailto:${fields.toEmail}?subject=${subject}&body=${body}`;
   }
 
   function getFields(form, config) {
     const data = new FormData(form);
-    const fallbackEmail = config.fallbackEmail || form.dataset.fallbackEmail || '';
     return {
       name: String(data.get('name') || '').trim(),
       email: String(data.get('email') || '').trim(),
       message: String(data.get('message') || '').trim(),
-      subject: String(data.get('subject') || 'Portfolio contact message').trim(),
-      toEmail: fallbackEmail
+      subject: String(data.get('subject') || '').trim() || 'Portfolio contact message',
+      toEmail: config.fallbackEmail || form.dataset.fallbackEmail || ''
     };
   }
 
   function toTemplateParams(config, fields) {
     const map = config.templateParams || {};
-    const params = {};
-    params[map.name || 'from_name'] = fields.name;
-    params[map.email || 'reply_to'] = fields.email;
-    params[map.message || 'message'] = fields.message;
-    params[map.subject || 'subject'] = fields.subject;
-    params[map.toEmail || 'to_email'] = fields.toEmail;
-    return params;
+    return {
+      [map.name || 'from_name']: fields.name,
+      [map.email || 'reply_to']: fields.email,
+      [map.message || 'message']: fields.message,
+      [map.subject || 'subject']: fields.subject,
+      [map.toEmail || 'to_email']: fields.toEmail
+    };
   }
 
-  function getEmailJsOptions(config) {
-    const options = Object.assign({}, config.options || {});
-    options.publicKey = config.publicKey;
+  function getEmailOptions(config) {
+    const options = { ...config.options, publicKey: config.publicKey };
     if (options.limitRate && !Number(options.limitRate.throttle)) delete options.limitRate;
     if (options.blockList && (!Array.isArray(options.blockList.list) || !options.blockList.watchVariable)) delete options.blockList;
     return options;
@@ -105,52 +95,45 @@
   function init(config) {
     const form = document.querySelector('[data-contact-form]');
     if (!form) return;
-    const emailConfig = config || {};
-    const canSendWithEmailJs = isConfigured(emailConfig) && window.emailjs;
-    getThankYouModal();
+    const button = form.querySelector('button[type="submit"]');
+    const submitLabel = button.innerHTML;
 
-    if (canSendWithEmailJs) {
-      window.emailjs.init(getEmailJsOptions(emailConfig));
-    }
-
-    form.addEventListener('submit', function (event) {
+    form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      const fields = getFields(form, emailConfig);
-
+      if (button.disabled) return;
+      const fields = getFields(form, config);
       if (!fields.name || !fields.email || !fields.message) {
         setStatus(form, 'Please complete all required fields.', 'error');
         return;
       }
-
-      if (!canSendWithEmailJs) {
-        setStatus(form, 'Opening your email app with a draft. Please send it there to complete your message.', 'info');
-        openMailto(emailConfig, fields);
+      if (!isConfigured(config)) {
+        openDraft(form, fields);
         return;
       }
 
-      setLoading(form, true);
-      setStatus(form, 'Sending your message...', 'loading');
-
-      window.emailjs.send(emailConfig.serviceId, emailConfig.templateId, toTemplateParams(emailConfig, fields), getEmailJsOptions(emailConfig))
-        .then(function (response) {
-          form.reset();
-          const sent = response && response.status ? `Message sent successfully (${response.status}).` : 'Message sent successfully.';
-          setStatus(form, `${sent} Thank you for reaching out.`, 'success');
-          setLoading(form, false);
-          openThankYouModal(form);
-        })
-        .catch(function (error) {
-          const detail = error && error.text ? ` ${error.text}` : '';
-          setStatus(form, `Message could not be sent.${detail} Please try again or email me directly.`, 'error');
-        })
-        .finally(function () {
-          setLoading(form, false);
-        });
+      button.disabled = true;
+      button.textContent = 'Sending…';
+      setStatus(form, 'Sending your message…', 'loading');
+      try {
+        const client = await loadClient().catch(() => null);
+        if (!client) {
+          openDraft(form, fields);
+          return;
+        }
+        const options = getEmailOptions(config);
+        client.init(options);
+        await client.send(config.serviceId, config.templateId, toTemplateParams(config, fields), options);
+        form.reset();
+        setStatus(form, 'Message sent. Thank you for reaching out.', 'success');
+        openThankYouModal(button);
+      } catch {
+        setStatus(form, 'Your message could not be sent. Please try again or use the email link.', 'error');
+      } finally {
+        button.disabled = false;
+        button.innerHTML = submitLabel;
+      }
     });
-
-    document.addEventListener('click', function (event) {
-      if (event.target.closest('[data-contact-modal-close]')) closeThankYouModal();
-    });
+    form.hidden = false;
   }
 
   window.PortfolioContact = { init };
