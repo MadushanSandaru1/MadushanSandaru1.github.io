@@ -14,6 +14,7 @@
   const stop = dialog.querySelector('[data-ask-stop]');
   const log = dialog.querySelector('[role="log"]');
   const scroll = dialog.querySelector('.ask-scroll');
+  const avatar = dialog.querySelector('.ask-portrait img');
   const starters = dialog.querySelector('.ask-starters');
   const viewport = window.visualViewport;
   const projectOnPage = page === 'project' ? 'projects/' + location.pathname.split('/').pop() : undefined;
@@ -52,15 +53,24 @@
     return null;
   }
 
+  function revealMessage(item) {
+    // Show the start of a long bubble even when the download controls resize the thread.
+    scroll.scrollTop += item.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 12;
+  }
+
   function message(text, user, sources = [], author = 'Portfolio') {
     const item = document.createElement('div');
     item.className = user ? 'ask-message ask-user' : 'ask-message ask-answer';
+    if (!user && avatar) item.append(avatar.cloneNode(false));
     const label = document.createElement('span');
     label.className = 'ask-author';
     label.textContent = user ? 'You' : author;
+    const bubble = document.createElement('div');
+    bubble.className = 'ask-bubble';
     const body = document.createElement('p');
     body.textContent = text;
-    item.append(label, body);
+    bubble.append(body);
+    item.append(label, bubble);
     if (sources.length) {
       const links = document.createElement('ul');
       links.className = 'ask-sources';
@@ -77,19 +87,18 @@
         li.append(link);
         (index < 4 ? links : more).append(li);
       }
-      item.append(links);
+      bubble.append(links);
       if (more.children.length) {
         const details = document.createElement('details');
         details.className = 'ask-more';
         const summary = document.createElement('summary');
         summary.textContent = `${more.children.length} more ${more.children.length === 1 ? 'link' : 'links'}`;
         details.append(summary, more);
-        item.append(details);
+        bubble.append(details);
       }
     }
     log.append(item);
-    // Keep the beginning of a long answer visible on a small screen.
-    scroll.scrollTop = Math.min(scroll.scrollHeight, scroll.scrollTop + item.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 14);
+    revealMessage(item);
   }
 
   function showStatus(text) {
@@ -97,17 +106,23 @@
     state.hidden = !text;
   }
 
+  function focusAfterChoice() {
+    const target = matchMedia('(pointer: coarse)').matches ? scroll : input;
+    target.focus({ preventScroll: true });
+  }
+
   function chooseDownload(signal) {
     showStatus('On-device AI needs a one-time 397 MB model download. Your questions stay in this browser.');
     download.hidden = sources.hidden = false;
     stop.hidden = true;
+    revealMessage(log.lastElementChild);
     download.focus({ preventScroll: true });
     return new Promise((resolve) => {
       function finish(allow) {
         download.onclick = sources.onclick = null;
         signal.removeEventListener('abort', cancel);
         download.hidden = sources.hidden = true;
-        if (!dialog.hidden) input.focus({ preventScroll: true });
+        if (!dialog.hidden) focusAfterChoice();
         resolve(allow);
       }
       const cancel = () => finish(false);
@@ -126,14 +141,14 @@
     input.value = '';
     message(question, true);
     form.querySelector('button').disabled = true;
-    showStatus('Finding relevant portfolio sources…');
+    showStatus('Reading your message…');
     stop.hidden = false;
     let turn;
     let note = '';
     function reply(answer, author) {
       signal.throwIfAborted();
       message(answer.text, false, answer.links, author);
-      previous = answer.ids;
+      previous = answer.ids || [];
     }
     try {
       const index = await prepare();
@@ -141,8 +156,8 @@
       const rag = window.PortfolioRag;
       const model = window.PortfolioModel;
       turn = rag.retrieve(question, index, previous, projectOnPage);
-      if (turn.quick.help) {
-        reply({ ...turn.quick, ids: [] }, 'Portfolio');
+      if (turn.quick.social || turn.quick.help) {
+        reply(turn.quick, 'Portfolio');
         return;
       }
       if (!turn.evidence.length && !turn.canRewrite) {
@@ -165,8 +180,8 @@
       stop.hidden = false;
       const options = { allowDownload, signal, onStatus: showStatus };
       if (turn.canRewrite) {
-        const phrase = await model.rewrite(rag.searchPrompt(question), options, rag.searchTopics);
-        turn = rag.retrieve(question, index, previous, projectOnPage, phrase);
+        const phrase = await model.rewrite(rag.searchPrompt(turn.question), options, rag.searchTopics);
+        turn = rag.retrieve(turn.question, index, previous, projectOnPage, phrase);
         if (!turn.evidence.length) {
           reply(rag.noAnswer(turn), 'Portfolio');
           return;
@@ -197,7 +212,10 @@
     showStatus('Stopping…');
     pending?.abort();
   });
-  new MutationObserver(() => { if (dialog.hidden) pending?.abort(); })
+  new MutationObserver(() => {
+    trigger.setAttribute('aria-expanded', String(!dialog.hidden));
+    if (dialog.hidden) pending?.abort();
+  })
     .observe(dialog, { attributes: true, attributeFilter: ['hidden'] });
 
   function fitViewport() {
@@ -217,7 +235,7 @@
     if (event.target.closest('[data-ask-close]')) window.PortfolioDialog.close();
     const starter = event.target.closest('[data-ask-question]');
     if (starter) {
-      input.focus({ preventScroll: true });
+      focusAfterChoice();
       submit(starter.textContent.trim());
     }
     if (event.target.closest('a[href]') && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) window.PortfolioDialog.close();

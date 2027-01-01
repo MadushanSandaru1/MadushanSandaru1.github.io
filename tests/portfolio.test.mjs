@@ -253,6 +253,8 @@ test('unknown questions get a fallback and only published sections can supply ev
   assert.equal(assistant.window.PortfolioAnswer('email eka?', edited).text, edited.contact.email);
   for (const path of pages) {
     const html = read(path);
+    assert.equal((html.match(/\bdata-ask-open\b/g) || []).length, 1, path);
+    assert.ok(html.indexOf('data-ask-open') > html.indexOf('</header>'), 'Floating launcher should sit outside the site header');
     assert.match(html, /aria-controls="portfolio-assistant" data-ask-open hidden/);
     assert.ok(!html.includes('src="js/ask-data.js"') && !html.includes('src="../js/ask-data.js"'));
   }
@@ -262,6 +264,49 @@ vm.runInNewContext(read('js/ask-rag.js'), assistant);
 const rag = assistant.window.PortfolioRag;
 const index = rag.buildIndex(knowledge);
 const retrieve = (q, previous = [], project, expansion) => rag.retrieve(q, index, previous, project, expansion);
+
+test('social messages get a local reply and keep the current project for a follow-up', () => {
+  const project = projects.find((p) => p.slug === 'api-gateway');
+  const previous = rag.fromSources(retrieve('Tell me about the API Gateway')).ids;
+  for (const [message, expected] of [
+    ['Hi!', /Hi!/], ['HELLO there 👋', /Hi!/], ['good morning!', /Good morning!/],
+    ['Ayubowan!', /Ayubowan!/], ['Hey! How are you?', /ready to help/], ['Kohomada?', /Hondin!/],
+    ['hello, hi,thank you', /welcome/i], ['Thanks a lot for your help! 🙏', /welcome/i],
+    ['Okay, thank you!', /welcome/i], ['Hari, thanks machan!', /sathutui/i],
+    ['Bohoma sthuthi!', /sathutui/i], ['istuti', /sathutui/i], ['See you later!', /Bye!/]
+  ]) {
+    const turn = retrieve(message, previous);
+    const response = rag.fromSources(turn);
+    assert.equal(turn.quick.social, true, message);
+    assert.match(response.text, expected, message);
+    assert.equal(response.text, ask(message).text);
+    assert.deepEqual(hrefs(response), []);
+    assert.equal(turn.evidence.length, 0);
+    assert.equal(turn.canRewrite, false);
+    assert.deepEqual(response.ids, previous);
+  }
+  const thanks = rag.fromSources(retrieve('thank you!', previous));
+  const followUp = rag.fromSources(retrieve('What is its tech stack?', thanks.ids));
+  assert.ok(followUp.text.includes(project.techStack.join(', ')));
+  assert.ok(hrefs(followUp).includes(projectPath(project)));
+});
+
+test('greetings and thanks around a real question preserve its answer and sources', () => {
+  for (const [question, polite] of [
+    ['What’s your email?', 'Hi, what’s your email?'],
+    ['Email eka mokakda?', 'Ayubowan! Email eka mokakda? Bohoma sthuthi!'],
+    ['Which projects use Apache Camel?', 'Thanks! Which projects use Apache Camel?'],
+    ['Which projects use Java and Rust?', 'Hey there, which projects use Java and Rust? Thanks!'],
+    ['CV eka download karanne kohomada?', 'Hello, CV eka download karanne kohomada?']
+  ]) {
+    assert.deepEqual(ask(polite), ask(question), polite);
+    assert.deepEqual(rag.fromSources(retrieve(polite)), rag.fromSources(retrieve(question)), polite);
+  }
+  assert.equal(ask('Hi, what can you do?').help, true);
+  for (const question of ['What is the Hello World project?', 'How are you using Java?', 'Kohomada API Gateway eka haduwe?']) {
+    assert.ok(!retrieve(question).quick.social, question);
+  }
+});
 
 test('retrieval supplies published passages for English, Singlish, comparisons and follow-ups', () => {
   const camel = projects.filter((p) => p.techStack.includes('Apache Camel')).map(projectPath);

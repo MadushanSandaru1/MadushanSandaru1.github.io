@@ -59,7 +59,18 @@ export function portfolioKnowledge(data, visible) {
   };
 }
 
+function avatar(root) {
+  return `<img class="ask-avatar" src="${root}assets/images/brand/portfolio-bot.webp" width="224" height="224" alt="" decoding="async">`;
+}
+
+export function askLauncher(root) {
+  return `<button class="ask-trigger" type="button" aria-label="Ask my portfolio" aria-haspopup="dialog" aria-expanded="false" aria-controls="portfolio-assistant" data-ask-open hidden>
+    ${avatar(root)}<span>Ask<span class="ask-trigger-tail"> my portfolio</span></span>
+  </button>`;
+}
+
 export function askPanel(data, visible, root, kind) {
+  const firstName = data.profile.name.trim().split(/\s+/)[0];
   const starters = [
     visible('projects') && data.projects.length && (data.projects.some((project) => project.techStack?.includes('Apache Camel'))
       ? 'Which projects use Apache Camel?' : 'What projects have you built?'),
@@ -70,30 +81,36 @@ export function askPanel(data, visible, root, kind) {
     <div class="ask-backdrop" data-ask-close></div>
     <div class="ask-panel">
       <header class="ask-head">
-        <span class="ask-mark" aria-hidden="true">${icon('chat')}</span>
-        <div><h2 id="ask-title" tabindex="-1">Ask my portfolio</h2><p>Ask a question in English or Singlish.</p></div>
+        <span class="ask-portrait">${avatar(root)}</span>
+        <div class="ask-identity"><h2 id="ask-title" tabindex="-1">Portfolio assistant</h2><p>${icon('chat')} English &amp; Singlish</p></div>
         <button class="icon-button ask-close" type="button" aria-label="Close portfolio assistant" data-ask-close>${icon('close')}</button>
       </header>
       <div class="ask-scroll" tabindex="-1">
-        ${starters.length ? `<div class="ask-starters">
-          <p>Try a question</p>
-          ${starters.map((question) => `<button type="button" data-ask-question>${esc(question)} ${icon('arrow')}</button>`).join('\n')}
+        <div class="ask-greeting ask-bubble">
+          <strong>Hi, I’m ${esc(firstName)}’s bot.</strong>
+          <p>My answers come from this portfolio. What would you like to know?</p>
+        </div>
+        ${starters.length ? `<div class="ask-starters" role="group" aria-labelledby="ask-suggestions">
+          <p id="ask-suggestions">Try a question</p>
+          ${starters.map((question) => `<button type="button" data-ask-question><span>${esc(question)}</span> ${icon('arrow')}</button>`).join('\n')}
         </div>` : ''}
         <div class="ask-log" role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions"></div>
       </div>
-      <div class="ask-model-state" data-ask-state hidden>
-        <p role="status" data-ask-status></p>
-        <div class="ask-model-actions">
-          <button type="button" class="button button-primary" data-ask-download hidden>Download &amp; answer</button>
-          <button type="button" class="button button-secondary" data-ask-sources hidden>Use portfolio sources</button>
-          <button type="button" class="button button-secondary" data-ask-stop hidden>Stop</button>
+      <div class="ask-bottom">
+        <div class="ask-model-state" data-ask-state hidden>
+          <div class="ask-status-line"><span class="ask-typing" aria-hidden="true"><i></i><i></i><i></i></span><p role="status" data-ask-status></p></div>
+          <div class="ask-model-actions">
+            <button type="button" class="button button-primary" data-ask-download hidden>Download &amp; answer</button>
+            <button type="button" class="button button-secondary" data-ask-sources hidden>Use portfolio sources</button>
+            <button type="button" class="button button-secondary" data-ask-stop hidden>Stop</button>
+          </div>
         </div>
+        <form class="ask-form">
+          <label class="sr-only" for="ask-question">Your portfolio question</label>
+          <input id="ask-question" name="question" type="text" maxlength="400" placeholder="Message the bot…" enterkeyhint="send" autocomplete="off" required>
+          <button class="button button-primary ask-send" type="submit" aria-label="Send question">${icon('arrow-up')}</button>
+        </form>
       </div>
-      <form class="ask-form">
-        <label class="sr-only" for="ask-question">Your portfolio question</label>
-        <input id="ask-question" name="question" type="text" maxlength="400" placeholder="Ask about the portfolio…" enterkeyhint="send" autocomplete="off" required>
-        <button class="button button-primary ask-send" type="submit" aria-label="Send question">${icon('arrow-up')}</button>
-      </form>
     </div>
   </div>`;
 }

@@ -27,7 +27,7 @@ The build writes the homepage, [project archive](projects.html), pages under `pr
 
 ## Ask my portfolio
 
-Open the homepage or a project page over HTTPS or localhost, select **Ask my portfolio**, and ask in English or Singlish. On the first AI question, **Download & answer** saves a 397 MB model in this site's browser storage. **Use portfolio sources** gives an immediate answer from the published records. Opening the HTML directly from disk also supports source answers.
+Open any portfolio page over HTTPS or localhost and select the floating robot in the lower-right corner. Its label is **Ask my portfolio** on desktop and **Ask** on mobile. You can ask in English or Singlish. On the first AI question, **Download & answer** saves a 397 MB model in this site's browser storage. **Use portfolio sources** gives an immediate answer from the published records. Opening the HTML directly from disk also supports source answers.
 
 The browser ranks passages from published projects, work history, contact details, writing, and other enabled sections. When a question has too little matching text, the model can identify its topic in English and search again. It answers using the retrieved passages and the visitor’s question. Simple contact and workplace answers support Singlish phrasing. Longer technical answers can use English. Supporting links come from the cited portfolio records. Rebuild after editing the JSON to update the evidence.
 

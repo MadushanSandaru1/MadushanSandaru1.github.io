@@ -9,6 +9,44 @@
       .replace(/[^a-z0-9+#]+/g, ' ').trim();
   }
 
+  const greeting = /(?:hi+|hey+|hello+)(?:\s+(?:there|bot|assistant))?|good\s+(?:morning|afternoon|evening)|a+[yi]ubowan/;
+  const englishThanks = /(?:thanks|thank\s+(?:you|u)|thx|ty)(?:\s+(?:a\s+lot|so\s+much|very\s+much))?(?:\s+for\s+(?:your|the)\s+(?:help|info(?:rmation)?))?/;
+  const singlishThanks = /(?:(?:bohoma|godak)\s+)?i?sth?uth?i(?:yi?)?/i;
+  const thanks = `(?:(?:ok(?:ay)?|hari)[\\s,]+)?(?:${englishThanks.source}|${singlishThanks.source})(?:[\\s,]+(?:bot|machan))?`;
+  const separator = /[\s,.!?;:…–—\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F]/u;
+  const openingCourtesy = new RegExp(`^(?:(?<greeting>${greeting.source})|(?<thanks>${thanks}))(?:${separator.source}+|$)`, 'iu');
+  const closingThanks = new RegExp(`(?:[\\s,;.!?]+(?:${thanks}))+${separator.source}*$`, 'iu');
+
+  function readMessage(value, name) {
+    let question = String(value || '').trim();
+    const direct = (text) => ({ question, reply: { social: true, text, links: [] } });
+    // Keep the last salutation if that's the whole message. Otherwise look up the actual question.
+    let opening;
+    while ((opening = openingCourtesy.exec(question))) {
+      const rest = question.slice(opening[0].length);
+      if (rest) {
+        question = rest;
+        continue;
+      }
+      if (opening.groups.thanks) {
+        const singlish = singlishThanks.test(opening.groups.thanks) || /\b(?:hari|machan)\b/i.test(opening.groups.thanks);
+        return direct(singlish ? 'Udaw karanna labunu eka gana sathutui!' : 'You’re welcome!');
+      }
+      const first = name.split(' ')[0];
+      const hello = normalize(opening.groups.greeting);
+      if (hello.startsWith('a')) return direct(`Ayubowan! ${first}ge projects gana monawada danaganna one?`);
+      const salutation = hello.startsWith('good ') ? hello[0].toUpperCase() + hello.slice(1) : 'Hi';
+      return direct(`${salutation}! What would you like to know about ${first}’s work?`);
+    }
+    question = question.replace(closingThanks, '').trim();
+    const phrase = normalize(question);
+    if (/^how are you(?: doing)?(?: today)?$/.test(phrase)) return direct('I’m ready to help! What would you like to explore?');
+    if (/^(?:(?:oyaa?|oyaata|oyata) )?kohomada(?: (?:oyaa?|oyaata|oyata))?$/.test(phrase)) return direct('Hondin! Monawada danaganna one?');
+    if (/^(?:bye(?: bye)?|goodbye|see you(?: later)?)$/.test(phrase)) return direct('Bye! Thanks for stopping by.');
+    if (/^(?:gihin ennam|aayeth hambawemu)$/.test(phrase)) return direct('Hari, aayeth hambawemu!');
+    return { question };
+  }
+
   const filler = new Set((
     'a an the of on in at to for by from with and or about any all some i me my you your yours he his him they ' +
     'what whats which who how when where do does did is are was were has have had can could would will that this these those ' +
@@ -169,7 +207,9 @@
   }
 
   function answer(question, data, contextProject) {
-    const query = normalize(question);
+    const message = readMessage(question, data.name);
+    if (message.reply) return message.reply;
+    const query = normalize(message.question);
     const say = (english, singlish) => singlishWords.test(query) ? singlish : english;
     const first = data.name.split(' ')[0];
     const ownerWords = words(data.name).flatMap((name) => {
@@ -260,7 +300,7 @@
             (key === 'technicalSkills' && hasWords(fields(item.detail), keys)))) return topicAnswer(key, keys, lookup);
       }
     }
-    if (/^(?:hi|hey|hello|ayubowan|help|what can i ask(?: you)?|what can you do)$/.test(query)) {
+    if (/^(?:help|what can i ask(?: you)?|what can you do)$/.test(query)) {
       const links = [data.projects.length && archive, data.contact && contact].filter(Boolean);
       return { help: true, ...result(say('Ask about a project, my work experience, or how to get in touch.',
         'Projects, work experience, saha contact details gana ahanna puluwan.'), links.length ? links : [about]) };
@@ -271,6 +311,7 @@
   window.PortfolioAnswer = answer;
   window.PortfolioLanguage = {
     normalize,
+    readMessage,
     words: (value) => words(value).filter((word) => !filler.has(word)),
     topic: (query) => topicIntents.find(([, pattern]) => pattern.test(query))?.[0],
     isSinglish: (value) => singlishWords.test(normalize(value))

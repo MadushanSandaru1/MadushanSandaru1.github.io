@@ -131,8 +131,10 @@
     return filter.split(/\b(?:or|ho|nathnam)\b/).map(terms).filter((group) => group.length);
   }
 
-  function retrieve(question, index, previous = [], pageProject, searchPhrase = '') {
+  function retrieve(message, index, previous = [], pageProject, searchPhrase = '') {
     const { data, records, averageLength, documentFrequency } = index;
+    const { question, reply } = language.readMessage(message, data.name);
+    if (reply) return { question, quick: { ...reply, ids: previous }, evidence: [], canRewrite: false, mustMention: [] };
     const query = language.normalize(question);
     const singlish = language.isSinglish(question);
     const expanded = queryVocabulary.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement),
@@ -271,6 +273,7 @@
   }
 
   function fromSources(turn) {
+    if (turn.quick.social) return turn.quick;
     // A model-suggested search topic alone cannot establish that a source answers the question.
     if (!turn.evidence.length || (turn.searchPhrase && turn.quick.unanswered)) return noAnswer(turn);
     const [first] = turn.evidence;
