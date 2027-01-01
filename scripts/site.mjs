@@ -1,4 +1,5 @@
 import { esc, icon, scriptJson } from './html.mjs';
+import { askPanel } from './ask.mjs';
 import { socialLinks } from './home.mjs';
 import { archivePath, projectPath } from './projects.mjs';
 
@@ -26,6 +27,7 @@ function header({ profile, root, kind, visible }) {
     </a>
     <nav class="desktop-nav" aria-label="Primary navigation">${links}</nav>
     <div class="header-actions">
+      <button class="button button-small ask-trigger" type="button" aria-label="Ask my portfolio" aria-haspopup="dialog" aria-controls="portfolio-assistant" data-ask-open hidden>${icon('chat')}<span>Ask<span class="ask-trigger-tail"> my portfolio</span></span></button>
       <button class="icon-button theme-toggle" type="button" aria-label="Toggle color theme" data-theme-toggle hidden>${icon('moon', 'theme-moon')}${icon('sun', 'theme-sun')}</button>
       ${visible('contact') ? `<a class="button button-small header-contact" href="${homeSection('contact')}"${kind === 'home' ? ' data-nav-section="contact"' : ''}>Contact ${icon('arrow-up-right')}</a>` : ''}
       ${links || visible('contact') ? `<details class="mobile-menu" data-mobile-menu>
@@ -92,8 +94,9 @@ ${generatedMarker}
   </script>
   <link rel="stylesheet" href="${root}css/main.css">
   ${kind === 'archive' ? `<script defer src="${root}js/filters.js"></script>` : ''}
-  ${kind === 'home' && visible('contact') ? `<script defer src="js/dialog.js"></script>
-  <script defer src="js/contact.js"></script>` : ''}
+  <script defer src="${root}js/dialog.js"></script>
+  <script defer src="${root}js/ask.js"></script>
+  ${kind === 'home' && visible('contact') ? '<script defer src="js/contact.js"></script>' : ''}
   <script defer src="${root}js/app.js"></script>
 </head>
 <body id="top">
@@ -101,6 +104,7 @@ ${generatedMarker}
   ${header({ profile, root, kind, visible })}
   <main id="main" tabindex="-1">${body}</main>
   ${footer(profile, links)}
+  ${askPanel(data, visible, root, kind)}
 </body>
 </html>
 `;

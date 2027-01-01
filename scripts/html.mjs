@@ -1,4 +1,6 @@
 const icons = {
+  chat: '<path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 9 9 0 0 1-3.4-.7L4 20.5l1.2-4.4A8.5 8.5 0 1 1 20.5 11.5Z"/><path d="M8.5 10h7m-7 3.5H13"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
   arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
   'arrow-up-right': '<path d="M6 18 18 6M8 6h10v10"/>',
   'arrow-left': '<path d="M20 12H5m6 6-6-6 6-6"/>',

@@ -25,6 +25,8 @@ node --test tests/portfolio.test.mjs
 
 The build writes the homepage, [project archive](projects.html), pages under `projects/`, `css/main.css`, `robots.txt`, and `sitemap.xml`. Commit the generated files together with their source changes when publishing through GitHub Pages.
 
+The **Ask my portfolio** button opens an English and Singlish question panel on each page. The build derives its answer data in `js/ask-data.js` from the published portfolio sections. The browser loads the data and question matcher when the panel opens. Questions stay in the browser.
+
 ## Update the portfolio
 
 - Edit `data/profile.json` for the introduction, profile image, contact details, CV, and career highlights.
